@@ -16,7 +16,17 @@ import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Style
+import com.aoimelody.model.Look
 import com.aoimelody.model.Settings
+import com.aoimelody.model.look
+import com.aoimelody.model.saveLookProfile
+import com.aoimelody.model.withLook
+import com.aoimelody.ui.components.Hsv
+import com.aoimelody.ui.components.SquareColorPicker
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Save
+import kotlin.math.roundToInt
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.SectionTitle
 import com.aoimelody.ui.theme.AoiRatio
@@ -116,14 +126,12 @@ import com.aoimelody.ui.theme.LocalAoiFonts
 import com.aoimelody.ui.theme.Themes
 
 
-/** Un estilo predefinido: aplica de golpe todas las opciones visuales. */
-private class LookPreset(val name: String, val apply: (Settings) -> Settings)
+/** Un estilo predefinido: aplica de golpe las opciones visuales que lo definen y respeta las demás. */
+private class LookPreset(val name: String, val apply: (Look) -> Look)
 
 private val lookPresets = listOf(
-    LookPreset("iPhone") {
-        it.copy(cardStyle = 0, glassOpacity = 0.78f, contrastGuard = true, glassSheen = true, glassEdge = true, cornerScale = 1f,
-            cornerSmooth = true, shadowStrength = 1f, spacing = 1, washStrength = 1f, floatingPlayerBar = true, navStyle = 0)
-    },
+    // El aspecto por defecto de la app: define todas las opciones
+    LookPreset("AoiMelody Classic") { Look() },
     LookPreset("Vidrio intenso") {
         it.copy(cardStyle = 0, glassOpacity = 0.6f, contrastGuard = true, glassSheen = true, glassEdge = true, cornerScale = 1.2f,
             cornerSmooth = true, shadowStrength = 1.4f, spacing = 1, washStrength = 1.4f, floatingPlayerBar = true, navStyle = 0)
@@ -132,15 +140,64 @@ private val lookPresets = listOf(
         it.copy(cardStyle = 1, cornerScale = 0.8f, cornerSmooth = true, shadowStrength = 1f, spacing = 1, washStrength = 1f,
             floatingPlayerBar = true, navStyle = 0)
     },
-    LookPreset("Clásico AoiMelody") {
-        it.copy(cardStyle = 2, cornerScale = 0.62f, cornerSmooth = true, shadowStrength = 0f, spacing = 1, washStrength = 1f,
-            floatingPlayerBar = true, navStyle = 1)
-    },
     LookPreset("Minimal") {
         it.copy(cardStyle = 2, cornerScale = 0.3f, cornerSmooth = false, shadowStrength = 0f, spacing = 0, washStrength = 0f,
             floatingPlayerBar = false, navStyle = 2, showJapanese = false)
     },
 )
+
+/** Estilos predefinidos y perfiles del usuario. Aplicar o eliminar se puede deshacer. */
+@Composable
+private fun LookLibrary() {
+    val ctl = LocalController.current
+    val c = LocalAoi.current
+    val s = ctl.settings
+    val look = s.look
+    var name by remember { mutableStateOf("") }
+    var undo by remember { mutableStateOf<Settings?>(null) }
+    fun change(f: (Settings) -> Settings) { undo = ctl.settings; ctl.updateSettings(f) }
+
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2), verticalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
+        lookPresets.forEach { p -> Chip(p.name, p.apply(look) == look, { change { it.withLook(p.apply(it.look)) } }) }
+    }
+    Spacer(Modifier.height(AoiSpace.s4))
+    Text("Tus perfiles", style = AoiText.bodyStrong)
+    if (s.lookProfiles.isEmpty()) Text("Guarda tu combinación actual para volver a ella cuando quieras.", style = AoiText.meta)
+    s.lookProfiles.forEach { p ->
+        val active = p.look == look
+        val shape = RoundedCornerShape(AoiRadius.sm)
+        val th = Themes.byId(p.look.themeId).withAccent(p.look.accentHue, p.look.accentSat, p.look.accentVal)
+        Spacer(Modifier.height(AoiSpace.s2))
+        Row(
+            Modifier.fillMaxWidth().glassSurface(shape, fill = c.surfaceSunken, edge = if (active) c.aoiInk else c.line).padding(horizontal = AoiSpace.s3, vertical = AoiSpace.s1),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(20.dp).clip(CircleShape).background(th.surfaceBase).border(1.dp, c.lineStrong, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(th.aoi))
+            }
+            Spacer(Modifier.width(AoiSpace.s3))
+            Text(p.name, style = AoiText.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (active) Text("En uso", style = AoiText.label.copy(color = c.aoiInk), modifier = Modifier.padding(horizontal = AoiSpace.s2))
+            else {
+                GhostButton("Aplicar", { change { it.withLook(p.look) } }, small = true)
+                IconBtn(Icons.Rounded.Save, { change { it.saveLookProfile(p.name) } }, size = 36.dp, iconSize = 18.dp, description = "Actualizar con el aspecto actual")
+            }
+            IconBtn(Icons.Rounded.Delete, { change { cur -> cur.copy(lookProfiles = cur.lookProfiles.filterNot { it.name == p.name }) } }, size = 36.dp, iconSize = 18.dp, description = "Eliminar perfil")
+        }
+    }
+    Spacer(Modifier.height(AoiSpace.s3))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
+        AoiTextField(name, { name = it.take(40) }, "Nombre del perfil", Modifier.width(260.dp))
+        val exists = s.lookProfiles.any { it.name.equals(name.trim(), ignoreCase = true) }
+        GradientButton(if (exists) "Actualizar perfil" else "Guardar perfil", {
+            if (name.isNotBlank()) { change { it.saveLookProfile(name) }; name = "" }
+        }, icon = Icons.Rounded.Save, small = true)
+        Spacer(Modifier.weight(1f))
+        undo?.let { before ->
+            GhostButton("Deshacer", { ctl.updateSettings { it.withLook(before.look).copy(lookProfiles = before.lookProfiles) }; undo = null }, icon = Icons.AutoMirrored.Rounded.Undo, small = true)
+        }
+    }
+}
 
 /**
  * Personalización: todo el sistema visual en un sitio (tema, color, vidrio, esquinas, sombras,
@@ -152,7 +209,6 @@ fun CustomizeScreen() {
     val c = LocalAoi.current
     val s = ctl.settings
     val level = ctl.levelInfo.level
-    val defaults = remember { Settings() }
 
     Row(Modifier.fillMaxSize().padding(horizontal = AoiSpace.s6), horizontalArrangement = Arrangement.spacedBy(AoiSpace.s5)) {
         LazyColumn(
@@ -164,29 +220,7 @@ fun CustomizeScreen() {
 
             // ── Estilos predefinidos
             item {
-                Section("Estilos predefinidos", "スタイル", Icons.Rounded.Style) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
-                        lookPresets.forEach { p ->
-                            val active = p.apply(s) == s
-                            Chip(p.name, active, { ctl.updateSettings(p.apply) })
-                        }
-                    }
-                    Spacer(Modifier.height(AoiSpace.s3))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        GhostButton("Restablecer todo lo visual", {
-                            ctl.updateSettings {
-                                it.copy(
-                                    cardStyle = defaults.cardStyle, glassOpacity = defaults.glassOpacity, contrastGuard = defaults.contrastGuard,
-                                    glassSheen = defaults.glassSheen, glassEdge = defaults.glassEdge, cornerScale = defaults.cornerScale,
-                                    cornerSmooth = defaults.cornerSmooth, shadowStrength = defaults.shadowStrength, spacing = defaults.spacing,
-                                    reduceMotion = defaults.reduceMotion, showJapanese = defaults.showJapanese, washStrength = defaults.washStrength,
-                                    floatingPlayerBar = defaults.floatingPlayerBar, navStyle = defaults.navStyle, uiScale = defaults.uiScale,
-                                    accentHue = defaults.accentHue,
-                                )
-                            }
-                        }, icon = Icons.Rounded.Refresh, small = true)
-                    }
-                }
+                Section("Estilos y perfiles", "スタイル", Icons.Rounded.Style) { LookLibrary() }
             }
 
             // ── Superficies
@@ -197,6 +231,7 @@ fun CustomizeScreen() {
                             listOf("Vidrio", "Sólido", "Plano").forEachIndexed { i, l -> Chip(l, s.cardStyle == i, { ctl.updateSettings { it.copy(cardStyle = i) } }) }
                         }
                     }
+                    ToggleRow("Bordes de las tarjetas", "Línea fina alrededor de cada tarjeta", s.cardBorders) { v -> ctl.updateSettings { it.copy(cardBorders = v) } }
                     if (s.cardStyle == 0) {
                         val floor = if (!s.contrastGuard) 0f else if (s.customBgPath.isNotBlank()) 0.90f else 0.72f
                         val effective = s.glassOpacity.coerceAtLeast(floor)
@@ -214,7 +249,7 @@ fun CustomizeScreen() {
                             s.contrastGuard,
                         ) { v -> ctl.updateSettings { it.copy(contrastGuard = v) } }
                         ToggleRow("Reflejo superior", "Brillo suave en la parte de arriba del vidrio", s.glassSheen) { v -> ctl.updateSettings { it.copy(glassSheen = v) } }
-                        ToggleRow("Canto iluminado", "Borde claro, como el canto de un cristal", s.glassEdge) { v -> ctl.updateSettings { it.copy(glassEdge = v) } }
+                        if (s.cardBorders) ToggleRow("Canto iluminado", "Borde claro, como el canto de un cristal", s.glassEdge) { v -> ctl.updateSettings { it.copy(glassEdge = v) } }
                     }
                     if (s.cardStyle != 2) {
                         SettingRow("Intensidad de las sombras", if (s.shadowStrength <= 0f) "Sin sombras" else "${(s.shadowStrength * 100).toInt()} %") {
@@ -227,10 +262,10 @@ fun CustomizeScreen() {
             // ── Esquinas
             item {
                 Section("Esquinas", "角丸", Icons.Rounded.RoundedCorner) {
-                    SettingRow("Redondeo", "Tarjetas ${AoiRadius.lg.value.toInt()} px · botones ${AoiRadius.sm.value.toInt()} px") {
+                    SettingRow("Redondeo", "Tarjetas ${AoiRadius.lg.value.roundToInt()} px · botones ${AoiRadius.sm.value.roundToInt()} px") {
                         AoiSlider((s.cornerScale / 1.6f).coerceIn(0f, 1f), Modifier.width(220.dp)) { v -> ctl.updateSettings { it.copy(cornerScale = v * 1.6f) } }
                     }
-                    SettingRow("Forma de la esquina", if (s.cornerSmooth) "Continua, como en iPhone" else "Arco circular") {
+                    SettingRow("Forma de la esquina", if (s.cornerSmooth) "Continua, con la curva más suave" else "Arco circular") {
                         Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
                             Chip("Continua", s.cornerSmooth, { ctl.updateSettings { it.copy(cornerSmooth = true) } })
                             Chip("Circular", !s.cornerSmooth, { ctl.updateSettings { it.copy(cornerSmooth = false) } })
@@ -242,7 +277,7 @@ fun CustomizeScreen() {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(64.dp).glassSurface(RoundedCornerShape(r), fill = c.surfaceSunken, edge = c.lineStrong))
                                 Spacer(Modifier.height(AoiSpace.s1))
-                                Text("$n · ${r.value.toInt()}", style = AoiText.numeric.copy(fontSize = 12.sp))
+                                Text("$n · ${r.value.roundToInt()}", style = AoiText.numeric.copy(fontSize = 12.sp))
                             }
                         }
                     }
@@ -330,35 +365,21 @@ fun CustomizeScreen() {
                             }
                             Column(Modifier.fillMaxWidth().background(c.surfaceSunken).padding(8.dp)) {
                                 Text(th.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(th.jp, fontFamily = fonts.jp, fontSize = 10.sp, color = c.inkMuted, maxLines = 1)
+                                if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(th.jp, fontFamily = fonts.jp, fontSize = 10.sp, color = c.inkMuted, maxLines = 1)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
-                SettingRow("Color de acento", "Cambia el tono principal del tema") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.width(220.dp).height(10.dp).clip(CircleShape)
-                                .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.7f, 1f) })),
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AoiSlider(
-                        if (s.accentHue < 0f) 0f else s.accentHue / 360f, Modifier.weight(1f), live = true,
-                    ) { v -> ctl.updateSettings { it.copy(accentHue = v * 359f) } }
-                    Spacer(Modifier.width(12.dp))
-                    GhostButton("Por defecto", { ctl.updateSettings { it.copy(accentHue = -1f) } }, small = true)
-                }
+                Text("Color de acento", color = c.ink, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
-                SettingRow("Escala de la interfaz", "Tamaño de textos y controles: ${(s.uiScale * 100).toInt()}%") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0.85f, 0.9f, 1f, 1.1f, 1.2f).forEach { v ->
-                            Chip("${(v * 100).toInt()}%", kotlin.math.abs(s.uiScale - v) < 0.01f, { ctl.updateSettings { it.copy(uiScale = v) } })
-                        }
-                    }
-                }
+                val own = s.accentHue >= 0f
+                SquareColorPicker(
+                    if (own) Hsv(s.accentHue, s.accentSat, s.accentVal) else Hsv.of(Themes.byId(s.themeId).aoi),
+                    { v -> ctl.updateSettings { it.copy(accentHue = v.h, accentSat = v.s, accentVal = v.v) } },
+                    if (own) ({ ctl.updateSettings { it.copy(accentHue = -1f) } }) else null,
+                )
+                Spacer(Modifier.height(18.dp))
                 SettingRow("Plantilla de «Reproduciendo»", "Distribución y fondo de la pantalla completa") {
                     androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 440.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         com.aoimelody.ui.NowPlayingTemplates.all.forEachIndexed { i, tpl -> Chip(tpl.name, s.nowPlayingTemplate == i, { ctl.updateSettings { it.copy(nowPlayingTemplate = i) } }) }

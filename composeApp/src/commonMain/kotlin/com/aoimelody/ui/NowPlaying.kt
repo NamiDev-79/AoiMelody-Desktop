@@ -42,7 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,6 +109,7 @@ import com.aoimelody.ui.components.Stars
 import com.aoimelody.ui.components.TrackMenu
 import com.aoimelody.ui.components.VisualizerStyles
 import com.aoimelody.ui.components.glassSurface
+import com.aoimelody.ui.components.cardBorder
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.components.hasJapanese
 import com.aoimelody.ui.components.lerpColor
@@ -241,7 +243,7 @@ private fun TopBar(chrome: WindowChrome, t: Track?, picker: Int, onPicker: (Int)
             Spacer(Modifier.width(10.dp))
             Column {
                 Text("Reproduciendo", style = AoiText.label)
-                Text("再生中", style = AoiText.jaCaption)
+                if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("再生中", style = AoiText.jaCaption)
             }
             Spacer(Modifier.weight(1f))
             IconBtn(Icons.Rounded.Dashboard, { onPicker(0) }, active = picker == 0, size = 38.dp, iconSize = 20.dp, description = "Plantilla del reproductor")
@@ -262,6 +264,7 @@ private fun TopBar(chrome: WindowChrome, t: Track?, picker: Int, onPicker: (Int)
                 IconBtn(Icons.Rounded.Equalizer, { ctl.ui.eqOpen = true }, active = ctl.settings.eqEnabled, size = 36.dp, iconSize = 20.dp, description = "Ecualizador (Ctrl+E)")
             }
             Spacer(Modifier.width(AoiSpace.s2))
+            IconBtn(Icons.Rounded.Share, { t?.let { ctl.ui.dialog = com.aoimelody.core.DialogState.Share(it.id) } }, enabled = t != null, size = 38.dp, iconSize = 19.dp, description = "Compartir canción")
             Box {
                 IconBtn(Icons.Rounded.MoreVert, { menu = true }, enabled = t != null, size = 38.dp, iconSize = 20.dp, description = "Opciones de la canción")
                 if (t != null) TrackMenu(t, menu, onDismiss = { menu = false }, onPlay = { if (!ctl.isPlaying) ctl.togglePlay() })
@@ -317,7 +320,7 @@ private fun NowPanel(panel: RightPanel, modifier: Modifier) {
     val shape = RoundedCornerShape(AoiRadius.lg)
     // Vidrio sobre la carátula difuminada: glass-fill ≥ 0.86 con texto ink
     Column(
-        modifier.aoiShadow2(shape, c.dark).clip(shape).background(c.glassFill).border(1.dp, c.glassBorder, shape)
+        modifier.aoiShadow2(shape, c.dark).clip(shape).background(c.glassFill).cardBorder(c.glassBorder, shape)
             .padding(horizontal = AoiSpace.s3, vertical = AoiSpace.s2),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -452,7 +455,7 @@ private fun CoverBlock(t: Track, template: Int, d: SpectrumData) {
                     if (t.bitrate > 0) Badge("${t.bitrate} kbps")
                     HeartButton(t.id, 34.dp)
                     Stars(ctl.user[t.id]?.rating ?: 0, { ctl.setRating(t.id, it) }, 18.dp)
-                    IconBtn(Icons.AutoMirrored.Rounded.PlaylistAdd, { ctl.ui.dialog = DialogState.AddToPlaylist(listOf(t.id)) }, size = 32.dp, iconSize = 18.dp, description = "Añadir a una playlist")
+                    IconBtn(Icons.Rounded.AddCircleOutline, { ctl.ui.dialog = DialogState.AddToPlaylist(listOf(t.id)) }, size = 32.dp, iconSize = 18.dp, description = "Añadir a una playlist")
                 }
             }
         }

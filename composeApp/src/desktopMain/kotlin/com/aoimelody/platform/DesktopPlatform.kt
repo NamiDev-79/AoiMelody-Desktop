@@ -14,6 +14,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import com.aoimelody.audio.JavaSoundEngine
+import com.aoimelody.core.CatalogSong
+import com.aoimelody.core.Share
+import com.aoimelody.core.ShareLink
 import com.aoimelody.core.AoiFonts
 import com.aoimelody.core.AudioEngine
 import com.aoimelody.core.ImageSearchSource
@@ -57,6 +60,8 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.time.Duration
@@ -729,10 +734,65 @@ class DesktopPlatform : PlatformServices {
         return clipboard.getData(DataFlavor.stringFlavor) as? String
     }
 
-    override fun shareTrack(track: Track) {
-        val content = "${track.title} - ${track.artistName}\n${track.path}"
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(content), null)
+    override suspend fun songLink(track: Track): ShareLink? = withContext(Dispatchers.IO) {
+        metadata.readComment(File(track.path))?.let(Share::fromComment)?.let { return@withContext it }
+        // Archivos de otro origen: se busca en el catálogo de iTunes, que no pide cuenta ni clave
+        listOf("US", "JP").firstNotNullOfOrNull { country ->
+            runCatching {
+                val (code, body) = lyricsGet("https://itunes.apple.com/search?entity=song&limit=10&country=$country&term=${enc(Share.query(track))}")
+                if (code != 200) return@runCatching null
+                val found = Json.parseToJsonElement(body).jsonObject["results"]!!.jsonArray.mapNotNull { r ->
+                    val o = r.jsonObject
+                    fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull
+                    CatalogSong(s("trackId")?.toLongOrNull() ?: return@mapNotNull null, s("trackName") ?: "", s("artistName") ?: "", s("trackTimeMillis")?.toLongOrNull() ?: 0)
+                }
+                Share.match(track, found)
+            }.getOrNull()
+        }?.let(Share::fromCatalog)
     }
+
+    override fun copyText(text: String) {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+    }
+
+    override fun copyImage(png: ByteArray) {
+        val src = javax.imageio.ImageIO.read(png.inputStream())
+        // Sin canal alfa: con él, muchas apps de Windows pegan la imagen con los colores cambiados
+        val img = java.awt.image.BufferedImage(src.width, src.height, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        img.createGraphics().apply { drawImage(src, 0, 0, null); dispose() }
+        val content = object : java.awt.datatransfer.Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.imageFlavor)
+            override fun isDataFlavorSupported(f: DataFlavor) = f == DataFlavor.imageFlavor
+            override fun getTransferData(f: DataFlavor): Any = if (isDataFlavorSupported(f)) img else throw java.awt.datatransfer.UnsupportedFlavorException(f)
+        }
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(content, null)
+    }
+
+    override fun saveImage(suggestedName: String, png: ByteArray): Boolean {
+        val d = FileDialog(null as Frame?, "Guardar imagen", FileDialog.SAVE)
+        d.file = suggestedName.replace(Regex("""[\\/:*?"<>|]"""), "_")
+        d.isVisible = true
+        val dir = d.directory ?: return false
+        val name = d.file ?: return false
+        File(dir, if (name.endsWith(".png", ignoreCase = true)) name else "$name.png").writeBytes(png)
+        return true
+    }
+
+    override fun renderImage(width: Dp, height: Dp, scale: Float, content: @Composable () -> Unit): ByteArray {
+        val scene = androidx.compose.ui.ImageComposeScene(
+            (width.value * scale).toInt(), (height.value * scale).toInt(), androidx.compose.ui.unit.Density(scale), content = content,
+        )
+        try {
+            return requireNotNull(scene.render().encodeToData()) { "No se pudo crear la imagen" }.bytes
+        } finally {
+            scene.close()
+        }
+    }
+
+    override fun qrCode(text: String): List<BooleanArray>? = runCatching {
+        val m = com.google.zxing.qrcode.encoder.Encoder.encode(text, com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L).matrix
+        List(m.height) { y -> BooleanArray(m.width) { x -> m.get(x, y).toInt() == 1 } }
+    }.getOrNull()
 
     override fun searchYouTube(track: Track) {
         val query = URLEncoder.encode("${track.title} ${track.artistName}", Charsets.UTF_8)

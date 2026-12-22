@@ -62,6 +62,7 @@ sealed interface DialogState {
     data class PasteArtworkUrl(val id: String, val source: ImageSearchSource) : DialogState
     data object SleepTimer : DialogState
     data object ResetStats : DialogState
+    data class Share(val id: String) : DialogState
     data class TrackInfo(val id: String) : DialogState
     data object EditLyrics : DialogState
     /** Buscar letras en la web; [versions] abre directamente la lista de versiones de la canción. */

@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -43,9 +45,10 @@ object AoiLook {
     var shadow by mutableFloatStateOf(1f)
     var sheen by mutableStateOf(true)
     var edge by mutableStateOf(true)
+    var borders by mutableStateOf(true)
     var spacing by mutableIntStateOf(1)
     var reduceMotion by mutableStateOf(false)
-    var showJapanese by mutableStateOf(true)
+    var showJapanese by mutableStateOf(false)
     var wash by mutableFloatStateOf(1f)
     var washStyle by mutableIntStateOf(0)
     var floatingBar by mutableStateOf(true)
@@ -69,7 +72,7 @@ object AoiSpace {
 }
 
 /**
- * Radios con esquinas continuas al estilo iPhone, escalables desde Personalización:
+ * Radios con esquinas continuas, escalables desde Personalización:
  * xs carátulas en filas, sm botones y campos, md filas y menús, lg tarjetas y vidrio, xl paneles grandes.
  */
 object AoiRadius {
@@ -89,7 +92,7 @@ object AoiRatio {
 @Immutable
 data class AoiSquircleShape(val cornerRadius: Dp, val smooth: Boolean = AoiLook.cornerSmooth) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        // Esquina continua (tipo iOS): la curva empieza a 1,45·r del vértice y no tiene
+        // Esquina continua: la curva empieza a 1,45·r del vértice y no tiene
         // salto de curvatura donde se une con el lado recto, a diferencia de un arco circular.
         val r = with(density) { cornerRadius.toPx() }
         // Circular: la curva ocupa r y el control está a 0,4477·r del vértice (aprox. de arco).
@@ -198,20 +201,39 @@ data class AoiTheme(
     val success: Color get() = aoiInk
     val danger: Color get() = ink
 
-    fun withAccentHue(hue: Float): AoiTheme {
+    /**
+     * Tema con otro color de acento. El color elegido puede ser cualquiera, así que se corrige lo justo para que
+     * los rellenos se distingan del fondo, el acento se lea como texto y el texto se lea encima del acento.
+     */
+    fun withAccent(hue: Float, sat: Float, value: Float): AoiTheme {
         if (hue < 0f) return this
-        val fill = Color.hsv(hue, 0.85f, 0.96f)
-        val inkAccent = if (dark) fill else Color.hsv(hue, 0.92f, 0.65f)
-        val cyan = Color.hsv((hue + 345f) % 360f, 0.82f, 0.90f)
-        val azure = Color.hsv((hue + 18f) % 360f, 0.78f, 0.95f)
+        fun hsv(h: Float, s: Float, v: Float) = Color.hsv((h + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f))
+        val fill = hsv(hue, sat, value).ensureContrast(surfaceBase, 1.4f)
+        val inkAccent = (if (dark) fill else hsv(hue, sat * 1.08f, value * 0.68f)).ensureContrast(surfaceBase, 4.5f)
         return copy(
             aoi = fill,
             aoiInk = inkAccent,
-            aoiCyan = cyan,
-            aoiAzure = azure,
+            aoiCyan = hsv(hue - 15f, sat * 0.965f, value * 0.94f).ensureContrast(surfaceBase, 1.4f),
+            aoiAzure = hsv(hue + 18f, sat * 0.92f, value * 0.99f).ensureContrast(surfaceBase, 1.4f),
+            onAoi = if (contrast(fill, night) >= contrast(fill, Color.White)) night else Color.White,
             focus = inkAccent,
         )
     }
+}
+
+/** Contraste WCAG entre dos colores opacos (1–21). */
+internal fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance(); val y = b.luminance()
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
+/** Acerca el color al blanco o al negro (lo que se aleje de [bg]) hasta llegar al contraste [min]. */
+internal fun Color.ensureContrast(bg: Color, min: Float): Color {
+    val target = if (bg.luminance() < 0.18f) Color.White else Color.Black
+    var c = this
+    var i = 0
+    while (contrast(c, bg) < min && i < 40) c = lerp(this, target, ++i / 40f)
+    return c
 }
 
 object Themes {

@@ -180,6 +180,11 @@ class MetadataReader(private val artDir: File) {
         return result
     }
 
+    /** Comentario del archivo: yt-dlp guarda ahí la dirección de la que se descargó. */
+    fun readComment(file: File): String? = runCatching {
+        AudioFileIO.read(file).tag?.getAll(FieldKey.COMMENT)?.joinToString("\n")?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
     fun readEmbeddedLyrics(file: File): String? = runCatching {
         AudioFileIO.read(file).tag?.getFirst(FieldKey.LYRICS)?.takeIf { it.isNotBlank() }
     }.getOrNull()

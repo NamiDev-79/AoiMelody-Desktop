@@ -30,6 +30,8 @@ kotlin {
                 implementation("net.jthink:jaudiotagger:3.0.1")
                 // Analizador japonés (lecturas de kanji) para romaji y hiragana de las letras, sin conexión
                 implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+                // Códigos QR de las tarjetas para compartir
+                implementation("com.google.zxing:core:3.5.3")
                 // Decodificadores Java Sound SPI: MP3, OGG Vorbis, FLAC
                 implementation("com.googlecode.soundlibs:mp3spi:1.9.5.4") { exclude(group = "junit") }
                 implementation("com.googlecode.soundlibs:vorbisspi:1.0.3.3") { exclude(group = "junit") }

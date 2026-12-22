@@ -127,6 +127,7 @@ fun Modifier.stateLayer(): Modifier = composed {
 /**
  * Superficie de vidrio: relleno translúcido (78–80 %, o 90 % con imagen de fondo propia), reflejo superior
  * y canto iluminado. La opacidad mínima garantiza contraste del texto aunque cambie el fondo.
+ * Sin bordes de tarjeta solo se conserva el de lo seleccionado.
  * `edge` permite un borde propio (p. ej. `line-strong` en lo pulsable o `aoi-ink` en lo seleccionado).
  */
 fun Modifier.glassSurface(shape: Shape, fill: Color? = null, edge: Color? = null): Modifier = composed {
@@ -136,7 +137,8 @@ fun Modifier.glassSurface(shape: Shape, fill: Color? = null, edge: Color? = null
         .then(if (AoiLook.sheen) Modifier.background(c.glassSheen) else Modifier)
         .then(
             when {
-                edge != null -> Modifier.border(1.dp, edge, shape)
+                edge != null && (AoiLook.borders || (edge != c.line && edge != c.lineStrong)) -> Modifier.border(1.dp, edge, shape)
+                !AoiLook.borders -> Modifier
                 AoiLook.edge -> Modifier.border(1.dp, c.glassEdge, shape)
                 else -> Modifier.border(1.dp, c.line, shape)
             },
@@ -148,8 +150,12 @@ fun Modifier.glassSurface(shape: Shape, fill: Brush): Modifier = composed {
     val c = LocalAoi.current
     this.clip(shape).background(fill)
         .then(if (AoiLook.sheen) Modifier.background(c.glassSheen) else Modifier)
-        .then(if (AoiLook.edge) Modifier.border(1.dp, c.glassEdge, shape) else Modifier.border(1.dp, c.line, shape))
+        .then(if (!AoiLook.borders) Modifier else if (AoiLook.edge) Modifier.border(1.dp, c.glassEdge, shape) else Modifier.border(1.dp, c.line, shape))
 }
+
+/** Borde de una tarjeta que no usa [glassSurface]: desaparece con «Bordes de las tarjetas» desactivado. */
+@Composable
+fun Modifier.cardBorder(color: Color, shape: Shape): Modifier = if (AoiLook.borders) border(1.dp, color, shape) else this
 
 /**
  * Tarjeta de vidrio con esquinas continuas. Con `floating = true` añade `shadow-2`.

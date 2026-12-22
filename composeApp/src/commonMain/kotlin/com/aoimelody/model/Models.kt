@@ -75,13 +75,16 @@ enum class RepeatMode { OFF, ALL, ONE }
 @Serializable
 data class Settings(
     val themeId: String = "aoi",
+    /** Color de acento propio en HSV; tono negativo = el del tema. */
     val accentHue: Float = -1f,
+    val accentSat: Float = 0.85f,
+    val accentVal: Float = 0.96f,
     val sakura: Boolean = false,
     val petalCount: Int = 22,
-    val animatedBackground: Boolean = false,
+    val animatedBackground: Boolean = true,
     val artBackdrop: Boolean = true,
     val visualizerStyle: Int = 0,
-    val nowPlayingStyle: Int = 0,
+    val nowPlayingStyle: Int = 1,
     /** Animación de la portada en «Reproduciendo» (giro del vinilo/círculo, latido del pulso). */
     val coverMotion: Boolean = true,
     /** Plantilla del mini reproductor (ui/MiniPlayers.kt · MiniStyles). */
@@ -126,7 +129,7 @@ data class Settings(
     val petIgnoreReduceMotion: Boolean = false,
     val notifications: Boolean = true,
     val onboarded: Boolean = false,
-    val showVisualizerInBar: Boolean = true,
+    val showVisualizerInBar: Boolean = false,
     val downloadFormat: String = "m4a",
     val downloadFolder: String = "",
     val customBgPath: String = "",
@@ -137,28 +140,34 @@ data class Settings(
     val customBgScale: Int = 0,
     // ── Personalización del sistema visual
     /** 0 vidrio · 1 sólido · 2 plano (sin sombras ni reflejos). */
-    val cardStyle: Int = 0,
+    val cardStyle: Int = 2,
+    /** Línea alrededor de las tarjetas (lo seleccionado la conserva siempre). */
+    val cardBorders: Boolean = true,
     val glassOpacity: Float = 0.78f,
     /** Impide que el vidrio baje de la opacidad mínima legible. */
     val contrastGuard: Boolean = true,
     val glassSheen: Boolean = true,
     val glassEdge: Boolean = true,
-    /** Multiplica todos los radios (1 = estilo iPhone). */
-    val cornerScale: Float = 1f,
-    /** Esquinas continuas tipo iOS (true) o arcos circulares (false). */
+    /** Multiplica todos los radios ; por defecto, tarjetas de 12 px (26 × escala). */
+    val cornerScale: Float = 12f / 26f,
+    /** Esquinas continuas (true) o arcos circulares (false). */
     val cornerSmooth: Boolean = true,
     val shadowStrength: Float = 1f,
     /** 0 compacta · 1 normal · 2 amplia. */
     val spacing: Int = 1,
     val reduceMotion: Boolean = false,
-    val showJapanese: Boolean = true,
+    val showJapanese: Boolean = false,
     val washStrength: Float = 1f,
     /** Estilo de las manchas del fondo (ver WashStyles): 0 clásica. */
     val washStyle: Int = 0,
-    val floatingPlayerBar: Boolean = true,
+    val floatingPlayerBar: Boolean = false,
     val sidebarPanel: Boolean = true,
     /** 0 panel lateral · 1 lateral libre · 2 riel · 3 isla superior · 4 mosaico */
-    val navStyle: Int = 0,
+    val navStyle: Int = 1,
+    /** Aspectos guardados por el usuario en Personalización. */
+    val lookProfiles: List<LookProfile> = emptyList(),
+    /** Última plantilla usada en «Compartir» (nombre de ShareTemplate). */
+    val shareTemplate: String = "",
 )
 
 @Serializable

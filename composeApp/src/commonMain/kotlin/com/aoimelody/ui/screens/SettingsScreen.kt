@@ -329,7 +329,7 @@ private fun ProfileSummary() {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("Nivel ${info.level}", style = AoiText.title)
                 Spacer(Modifier.width(AoiSpace.s2))
-                Text("${rank.es} · ${rank.jp}", style = AoiText.meta.copy(color = c.aoiInk), modifier = Modifier.padding(bottom = 3.dp))
+                Text(if (com.aoimelody.ui.theme.AoiLook.showJapanese) "${rank.es} · ${rank.jp}" else rank.es, style = AoiText.meta.copy(color = c.aoiInk), modifier = Modifier.padding(bottom = 3.dp))
             }
             Spacer(Modifier.height(AoiSpace.s2))
             ProgressLine(info.progress, Modifier.fillMaxWidth(), 6.dp)

@@ -82,7 +82,7 @@ import com.aoimelody.ui.theme.Themes
 fun AppController.activeTheme(): AoiTheme {
     val level = levelInfo.level
     val base = Themes.byId(settings.themeId).let { if (it.unlockLevel > level) Themes.aoi else it }
-    return base.withAccentHue(settings.accentHue)
+    return base.withAccent(settings.accentHue, settings.accentSat, settings.accentVal)
 }
 
 /** Proveedores comunes (controlador, plataforma, tema y escala de UI). */
@@ -101,6 +101,7 @@ fun AoiProviders(ctl: AppController, content: @Composable () -> Unit) {
         AoiLook.shadow = if (s.cardStyle == 2) 0f else s.shadowStrength
         AoiLook.sheen = s.cardStyle == 0 && s.glassSheen
         AoiLook.edge = s.cardStyle == 0 && s.glassEdge
+        AoiLook.borders = s.cardBorders
         AoiLook.spacing = s.spacing
         AoiLook.reduceMotion = s.reduceMotion
         AoiLook.showJapanese = s.showJapanese

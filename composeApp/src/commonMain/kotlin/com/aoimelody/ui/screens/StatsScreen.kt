@@ -183,7 +183,7 @@ fun StatsScreen() {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text("Tu personalidad musical", style = AoiText.label.copy(color = c.inkMuted))
                             Spacer(Modifier.width(AoiSpace.s2))
-                            Text("音楽タイプ", style = AoiText.jaCaption)
+                            if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("音楽タイプ", style = AoiText.jaCaption)
                         }
                         Text(text.cleanCopy(), style = AoiText.title)
                         Text("Se decide por la hora a la que más escuchas.", style = AoiText.meta)

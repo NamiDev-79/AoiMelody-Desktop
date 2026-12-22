@@ -138,6 +138,8 @@ fun Modal(onDismiss: () -> Unit, width: Dp = 440.dp, content: @Composable Column
         Column(
             Modifier.width(width)
                 .aoiShadow2(shape, c.dark)
+                // Base opaca: con el vidrio muy transparente se leería lo de detrás
+                .background(c.surfaceBase, shape)
                 .glassSurface(shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(AoiSpace.s5),
@@ -154,7 +156,7 @@ internal fun ModalTitle(title: String, jp: String) {
     Row(verticalAlignment = Alignment.Bottom) {
         Text(title, style = AoiText.title)
         Spacer(Modifier.width(AoiSpace.s2))
-        Text(jp, style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
+        if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(jp, style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
     }
     Spacer(Modifier.height(AoiSpace.s4))
 }
@@ -261,6 +263,7 @@ fun DialogHost() {
                 }
             }
         }
+        is DialogState.Share -> ctl.trackById[d.id]?.let { ShareDialog(it, close) }
         is DialogState.ConfirmDeletePlaylist -> {
             val p = ctl.playlists.firstOrNull { it.id == d.id }
             Modal(close) {
@@ -492,7 +495,7 @@ fun EqualizerDialog() {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Ecualizador de 10 bandas", style = AoiText.title)
                     Spacer(Modifier.width(AoiSpace.s2))
-                    Text("イコライザー", style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
+                    if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("イコライザー", style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
                 }
             }
             Text(if (s.eqEnabled) "Activado" else "Desactivado", style = AoiText.meta)

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontFamily
 import com.aoimelody.model.Track
 
@@ -105,7 +106,17 @@ interface PlatformServices {
         onError("La búsqueda de imágenes no está disponible en esta plataforma")
     }
     fun readClipboardText(): String? = null
-    fun shareTrack(track: Track): Unit = error("Compartir no está disponible en esta plataforma")
+    /** Enlace directo para escuchar [track]; null si no se encuentra con seguridad. */
+    suspend fun songLink(track: Track): ShareLink? = null
+    fun copyText(text: String): Unit = error("Copiar no está disponible en esta plataforma")
+    /** Copia una imagen PNG al portapapeles. */
+    fun copyImage(png: ByteArray): Unit = error("Copiar imágenes no está disponible en esta plataforma")
+    /** Guarda una imagen PNG donde elija el usuario; false si cancela. */
+    fun saveImage(suggestedName: String, png: ByteArray): Boolean = false
+    /** Dibuja [content] fuera de pantalla y devuelve el PNG. */
+    fun renderImage(width: Dp, height: Dp, scale: Float, content: @Composable () -> Unit): ByteArray = error("Crear imágenes no está disponible en esta plataforma")
+    /** Código QR (filas de módulos, true = negro) o null si no se puede generar. */
+    fun qrCode(text: String): List<BooleanArray>? = null
     fun searchYouTube(track: Track): Unit = error("La búsqueda de YouTube no está disponible en esta plataforma")
     fun saveTextFile(suggestedName: String, content: String): Boolean
     /** Devuelve (nombre, rutas absolutas) de una playlist M3U elegida por el usuario. */

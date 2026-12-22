@@ -149,8 +149,7 @@ fun TitleBar(chrome: WindowChrome) {
             val title = Levels.title(li.level)
             HeaderChip(onClick = { ctl.ui.go(Screen.Achievements) }) {
                 Text("Nivel ${li.level}", style = AoiText.label.copy(color = c.aoiInk, fontFeatureSettings = "tnum"))
-                Spacer(Modifier.width(AoiSpace.s2))
-                Text(title.jp, style = AoiText.jaCaption)
+                if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(title.jp, style = AoiText.jaCaption, modifier = Modifier.padding(start = AoiSpace.s2))
             }
             Spacer(Modifier.width(AoiSpace.s3))
             WindowButton(Icons.Rounded.Remove, onClick = chrome.minimize)
@@ -226,7 +225,7 @@ fun Sidebar(modifier: Modifier) {
                     Row(Modifier.weight(1f).clickable { ctl.ui.root(Screen.Playlists) }.handCursor(), verticalAlignment = Alignment.Bottom) {
                         Text("PLAYLISTS", style = AoiText.overline)
                         Spacer(Modifier.width(AoiSpace.s2))
-                        Text("プレイリスト", style = AoiText.jaCaption.copy(fontSize = 10.sp, lineHeight = 14.sp))
+                        if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("プレイリスト", style = AoiText.jaCaption.copy(fontSize = 10.sp, lineHeight = 14.sp))
                     }
                     IconBtn(Icons.Rounded.Add, { ctl.ui.dialog = DialogState.NewPlaylist() }, size = 28.dp, iconSize = 16.dp, description = "Nueva playlist")
                 }

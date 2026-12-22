@@ -212,7 +212,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     fun updateSettings(transform: (Settings) -> Settings) {
         val old = settings
         settings = transform(settings)
-        if (old.themeId != settings.themeId || old.accentHue != settings.accentHue) bumpCounter("theme")
+        if (old.themeId != settings.themeId || old.accentHue != settings.accentHue || old.accentSat != settings.accentSat || old.accentVal != settings.accentVal) bumpCounter("theme")
         save("settings")
     }
 
@@ -920,14 +920,34 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         }
     }
 
-    fun shareTrack(track: Track) {
-        try {
-            platform.shareTrack(track)
-            toast("", "Datos copiados para compartir", track.title)
-        } catch (e: Exception) {
-            toast("", "No se pudo compartir la canción", e.message ?: "Comprueba la configuración del sistema", 2)
+    fun shareCopyText(text: String) = sharing { platform.copyText(text); toast("", "Enlace copiado", "Pégalo en un chat o donde quieras compartirla.") }
+
+    fun shareCopyImage(image: () -> ByteArray) = sharing {
+        val png = withContext(Dispatchers.Default) { image() }
+        platform.copyImage(png)
+        toast("", "Imagen copiada", "Pégala con Ctrl+V en un chat o publicación.")
+    }
+
+    fun shareSaveImage(track: Track, image: () -> ByteArray) = sharing {
+        val png = withContext(Dispatchers.Default) { image() }
+        if (platform.saveImage("${Share.title(track)}.png", png)) toast("", "Imagen guardada", Share.title(track))
+    }
+
+    /** Dibujar la tarjeta tarda unas décimas de segundo: se hace fuera del hilo de la interfaz y de una en una. */
+    private fun sharing(action: suspend () -> Unit) {
+        if (shareJob?.isActive == true) return
+        shareJob = scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("", "No se pudo compartir la canción", e.message ?: "Inténtalo de nuevo", 2)
+            }
         }
     }
+
+    private var shareJob: Job? = null
 
     fun searchYouTube(track: Track) {
         try {

@@ -196,6 +196,13 @@ private fun DesignedCover(icon: ImageVector, jp: String?, variant: Int, pattern:
     }
 }
 
+/** Portada generada para una canción a partir de [seed], sin usar su carátula. */
+@Composable
+fun TrackCover(seed: String, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(AoiRadius.lg)) {
+    val h = stableHue(seed)
+    DesignedCover(Icons.Rounded.MusicNote, null, (h / 72f).toInt(), CoverPattern.entries[(h / 60f).toInt() % CoverPattern.entries.size], modifier, shape)
+}
+
 /** Portada diseñada de una lista inteligente. */
 @Composable
 fun SmartCover(list: SmartList, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(AoiRadius.lg)) {

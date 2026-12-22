@@ -179,7 +179,7 @@ private fun HeroRow() {
                 .glassSurface(shape, c.gradientTint),
         ) {
             Column(Modifier.fillMaxSize().padding(AoiSpace.s5)) {
-                Text(jp, style = AoiText.jaHeading.copy(color = c.aoiInk))
+                if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(jp, style = AoiText.jaHeading.copy(color = c.aoiInk))
                 Text("$es, ${ctl.profile.name.ifBlank { "oyente" }}", style = AoiText.titleLg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(AoiSpace.s1))
                 Text(
@@ -251,8 +251,8 @@ fun PetCard(modifier: Modifier, todayMs: Long, large: Boolean = false) {
                 style = TextStyle(fontFamily = fonts.sans, color = c.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             )
             Spacer(Modifier.width(AoiSpace.s2))
-            Text(title.jp, style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
-            Text(" · ${title.es}", style = AoiText.caption, modifier = Modifier.padding(bottom = 3.dp))
+            if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(title.jp, style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
+            Text(if (com.aoimelody.ui.theme.AoiLook.showJapanese) " · ${title.es}" else title.es, style = AoiText.caption, modifier = Modifier.padding(bottom = 3.dp))
             Spacer(Modifier.weight(1f))
             Text(
                 "${li.xpInLevel}/${li.xpForNext} XP",
@@ -277,7 +277,7 @@ fun MissionsCard() {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Misiones diarias", style = AoiText.title)
                     Spacer(Modifier.width(AoiSpace.s2))
-                    Text("デイリーミッション", style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
+                    if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("デイリーミッション", style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
                 }
             }
             val done = missions.count { it.done }

@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -282,7 +282,7 @@ fun TrackMenu(
             Item("Quitar de la cola", Icons.Rounded.Delete) { ctl.removeTrackFromQueue(t.id) }
         }
         Item("Reproducir siguiente", Icons.Rounded.SkipNext) { ctl.playNext(listOf(t.id)) }
-        Item("Añadir a lista de reproducción…", Icons.AutoMirrored.Rounded.PlaylistAdd) { ctl.ui.dialog = DialogState.AddToPlaylist(listOf(t.id)) }
+        Item("Añadir a lista de reproducción…", Icons.Rounded.AddCircleOutline) { ctl.ui.dialog = DialogState.AddToPlaylist(listOf(t.id)) }
         Item(if (ctl.isFavorite(t.id)) "Quitar de favoritas" else "Añadir a favoritas", Icons.Rounded.Favorite) { ctl.toggleFavorite(t.id) }
         HorizontalDivider(color = c.borderSoft)
         Item("Ir al álbum", Icons.Rounded.Album) { ctl.ui.go(Screen.AlbumDetail(t.albumKey)) }
@@ -296,7 +296,7 @@ fun TrackMenu(
             ctl.ui.dialog = DialogState.ConfirmDeleteTrack(t.id)
         }
         HorizontalDivider(color = c.borderSoft)
-        Item("Compartir", Icons.Rounded.Share) { ctl.shareTrack(t) }
+        Item("Compartir…", Icons.Rounded.Share) { ctl.ui.dialog = DialogState.Share(t.id) }
         Item("Buscar en YouTube", Icons.Rounded.Search) { ctl.searchYouTube(t) }
         Item("Propiedades", Icons.Rounded.Info) { ctl.ui.dialog = DialogState.TrackInfo(t.id) }
         Item("Mostrar en el Explorador", Icons.Rounded.FolderOpen) { ctl.platform.revealInExplorer(t.path) }

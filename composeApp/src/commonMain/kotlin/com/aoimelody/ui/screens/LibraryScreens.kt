@@ -2,6 +2,7 @@ package com.aoimelody.ui.screens
 
 import com.aoimelody.ui.components.GenreCover
 import com.aoimelody.ui.components.glassSurface
+import com.aoimelody.ui.components.cardBorder
 
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiSpace
@@ -43,7 +44,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -228,7 +229,7 @@ fun DetailHeader(
                 GradientButton("Reproducir", { ctl.playTracks(ids, 0, shuffle = false) }, icon = Icons.Rounded.PlayArrow)
                 GhostButton("Aleatorio", { ctl.playTracks(ids, shuffle = true) }, icon = Icons.Rounded.Shuffle)
                 IconBtn(Icons.AutoMirrored.Rounded.QueueMusic, { ctl.addToQueue(ids) }, description = "Añadir a la cola")
-                IconBtn(Icons.AutoMirrored.Rounded.PlaylistAdd, { ctl.ui.dialog = DialogState.AddToPlaylist(ids) }, description = "Añadir a playlist")
+                IconBtn(Icons.Rounded.AddCircleOutline, { ctl.ui.dialog = DialogState.AddToPlaylist(ids) }, description = "Añadir a playlist")
                 extra?.invoke()
             }
         }
@@ -459,7 +460,7 @@ fun FoldersScreen() {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AoiRadius.md))
                         .background(if (hovered) c.text.copy(alpha = 0.06f) else c.glass)
-                        .border(1.dp, c.borderSoft, RoundedCornerShape(AoiRadius.md))
+                        .cardBorder(c.borderSoft, RoundedCornerShape(AoiRadius.md))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
