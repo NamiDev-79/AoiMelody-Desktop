@@ -1,0 +1,350 @@
+{
+  "formato": 1,
+  "id": "neiro",
+  "nombre": "Neiro",
+  "autor": "AoiMelody",
+  "licencia": "CC-BY-4.0",
+  "frame": 96,
+  "fps": 8,
+  "etapas": [
+    {
+      "id": "cria",
+      "nombre": "Cría",
+      "nivel": 1,
+      "hoja": "cria.png",
+      "animaciones": {
+        "reposo": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2,
+            3,
+            3
+          ],
+          "bucle": true
+        },
+        "parpadeo": {
+          "frames": [
+            4,
+            5,
+            4
+          ],
+          "bucle": false
+        },
+        "baile": {
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "bucle": true
+        },
+        "dormida": {
+          "frames": [
+            14,
+            14,
+            14,
+            15,
+            15,
+            16,
+            16,
+            16,
+            15,
+            15
+          ],
+          "bucle": true
+        },
+        "celebrar": {
+          "frames": [
+            17,
+            18,
+            19,
+            20,
+            20,
+            21,
+            22,
+            23,
+            23,
+            24,
+            23,
+            23,
+            24,
+            24
+          ],
+          "bucle": false
+        },
+        "triste": {
+          "frames": [
+            25,
+            25,
+            25,
+            26,
+            26,
+            26,
+            25,
+            25,
+            27,
+            27,
+            27,
+            28,
+            28,
+            26
+          ],
+          "bucle": true
+        },
+        "reencuentro": {
+          "frames": [
+            29,
+            29,
+            30,
+            30,
+            31,
+            32,
+            32,
+            31,
+            33,
+            31,
+            34,
+            34,
+            34
+          ],
+          "bucle": false
+        }
+      }
+    },
+    {
+      "id": "aprendiz",
+      "nombre": "Aprendiz",
+      "nivel": 10,
+      "hoja": "aprendiz.png",
+      "animaciones": {
+        "reposo": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2,
+            3,
+            3
+          ],
+          "bucle": true
+        },
+        "parpadeo": {
+          "frames": [
+            4,
+            5,
+            4
+          ],
+          "bucle": false
+        },
+        "baile": {
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "bucle": true
+        },
+        "dormida": {
+          "frames": [
+            14,
+            14,
+            14,
+            15,
+            15,
+            16,
+            16,
+            16,
+            15,
+            15
+          ],
+          "bucle": true
+        },
+        "celebrar": {
+          "frames": [
+            17,
+            18,
+            19,
+            20,
+            20,
+            21,
+            22,
+            23,
+            23,
+            24,
+            23,
+            23,
+            24,
+            24
+          ],
+          "bucle": false
+        },
+        "triste": {
+          "frames": [
+            25,
+            25,
+            25,
+            26,
+            26,
+            26,
+            25,
+            25,
+            27,
+            27,
+            27,
+            28,
+            28,
+            26
+          ],
+          "bucle": true
+        },
+        "reencuentro": {
+          "frames": [
+            29,
+            29,
+            30,
+            30,
+            31,
+            32,
+            32,
+            31,
+            33,
+            31,
+            34,
+            34,
+            34
+          ],
+          "bucle": false
+        }
+      }
+    },
+    {
+      "id": "arcana",
+      "nombre": "Arcana",
+      "nivel": 25,
+      "hoja": "arcana.png",
+      "animaciones": {
+        "reposo": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2,
+            3,
+            3
+          ],
+          "bucle": true
+        },
+        "parpadeo": {
+          "frames": [
+            4,
+            5,
+            4
+          ],
+          "bucle": false
+        },
+        "baile": {
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "bucle": true
+        },
+        "dormida": {
+          "frames": [
+            14,
+            14,
+            14,
+            15,
+            15,
+            16,
+            16,
+            16,
+            15,
+            15
+          ],
+          "bucle": true
+        },
+        "celebrar": {
+          "frames": [
+            17,
+            18,
+            19,
+            20,
+            20,
+            21,
+            22,
+            23,
+            23,
+            24,
+            23,
+            23,
+            24,
+            24
+          ],
+          "bucle": false
+        },
+        "triste": {
+          "frames": [
+            25,
+            25,
+            25,
+            26,
+            26,
+            26,
+            25,
+            25,
+            27,
+            27,
+            27,
+            28,
+            28,
+            26
+          ],
+          "bucle": true
+        },
+        "reencuentro": {
+          "frames": [
+            29,
+            29,
+            30,
+            30,
+            31,
+            32,
+            32,
+            31,
+            33,
+            31,
+            34,
+            34,
+            34
+          ],
+          "bucle": false
+        }
+      }
+    }
+  ]
+}

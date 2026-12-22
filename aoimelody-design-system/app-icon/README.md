@@ -1,0 +1,1 @@
+Iconos de aplicación en master cuadrado de 1024px, sin esquinas redondeadas: la plataforma aplica su máscara (iOS, Android adaptativo, macOS y Windows). `app-icon-light.svg` usa fondo `paper`; `app-icon-dark.svg` usa fondo `night`. Ambos emplean el isotipo compacto con el kanji en #03A9F4 dentro del área segura central (aprox. 70%).

@@ -1,0 +1,1 @@
+Combinaciones isotipo + nombre. `lockup-horizontal-*` (isotipo a la izquierda, nombre y アオイメロディ a la derecha) y `lockup-stacked-*` (centrado). Sufijo `-light` para fondos claros, `-dark` para oscuros. Colores fijos en el SVG.

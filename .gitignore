@@ -1,0 +1,22 @@
+.agent/
+.gradle/
+.kotlin/
+.idea/
+.vscode/
+instalador/
+yt-dlp.exe
+
+# Salidas de compilación en raíz y subproyectos
+build/
+**/build/
+composeApp/bin/
+**/bin/
+
+# Cachés de Python y binarios generados si no quieres versionarlos
+__pycache__/
+*.pyc
+*.pyo
+*.class
+
+# archivos nada que ver xd
+mejoras.md

@@ -1,0 +1,1 @@
+Nombre AoiMelody en Dancing Script Bold convertido a trazos. "Aoi" en #03A9F4; "Melody" en `night` (`wordmark-light`) o `paper` (`wordmark-dark`). Sobre fondo claro, el logo conserva #03A9F4 aunque no cumpla 4.5:1: es marca, no texto de interfaz.
