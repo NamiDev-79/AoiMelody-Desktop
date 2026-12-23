@@ -126,6 +126,8 @@ fun RightPanelHost(modifier: Modifier) {
     Column(
         modifier.padding(start = AoiSpace.s2, end = AoiSpace.s3, bottom = AoiSpace.s3)
             .aoiShadow2(shape, c.dark)
+            // Va encima del contenido: sin base, con el vidrio muy transparente se mezclarían los dos textos
+            .background(c.surfaceBase.copy(alpha = 0.94f), shape)
             .glassSurface(shape)
             .padding(horizontal = AoiSpace.s3, vertical = AoiSpace.s2),
     ) {

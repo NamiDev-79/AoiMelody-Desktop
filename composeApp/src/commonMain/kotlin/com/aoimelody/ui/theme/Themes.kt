@@ -46,6 +46,8 @@ object AoiLook {
     var sheen by mutableStateOf(true)
     var edge by mutableStateOf(true)
     var borders by mutableStateOf(true)
+    /** Ventana estrecha: menús, barras y paneles usan su versión compacta. */
+    var narrow by mutableStateOf(false)
     var spacing by mutableIntStateOf(1)
     var reduceMotion by mutableStateOf(false)
     var showJapanese by mutableStateOf(false)
@@ -57,6 +59,10 @@ object AoiLook {
     @kotlin.concurrent.Volatile var displayHz = 60
     /** Hay un juego (u otra app) a pantalla completa: solo lo imprescindible, para no quitarle recursos. */
     var lowPower by mutableStateOf(false)
+    /** Equipo justo (o el usuario eligió «Fluidez»): decorados precalculados y cambios de pantalla sin transición. */
+    var economy by mutableStateOf(false)
+    /** La interfaz la dibuja la CPU porque no hay aceleración gráfica: lo pone la plataforma. */
+    var softwareRender by mutableStateOf(false)
 
     val spaceFactor: Float get() = when (spacing) { 0 -> 0.8f; 2 -> 1.2f; else -> 1f }
 }

@@ -1,4 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
 
 plugins {
     kotlin("multiplatform")
@@ -67,7 +70,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "AoiMelody"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.1"
             description = "AoiMelody - reproductor de musica local con estetica J-pop"
             vendor = "AoiMelody"
             modules(
@@ -82,6 +85,54 @@ compose.desktop {
                 dirChooser = true
                 perUserInstall = true
                 upgradeUuid = "6f1c2c1e-8b0a-4d8e-9f3a-a01e1e5a0b11"
+            }
+        }
+    }
+}
+
+/**
+ * Asistente de instalación con la imagen de AoiMelody y en español. El plugin de Compose no deja darle a jpackage una
+ * carpeta de recursos propia, así que packageMsi y packageExe lo llaman aquí con las plantillas de `asistente/`.
+ */
+val asistente = tasks.register<Copy>("prepararAsistente") {
+    val dir = layout.buildDirectory.dir("asistente").get().asFile
+    from("asistente")
+    into(dir)
+    filteringCharset = "UTF-8"
+    inputs.property("dir", dir.path)
+    filesMatching("main.wxs") { filter { it.replace("@ASISTENTE@", dir.invariantSeparatorsPath) } }
+}
+
+interface Ejecutor { @get:Inject val exec: ExecOperations }
+
+afterEvaluate {
+    val dist = compose.desktop.application.nativeDistributions
+    val app = tasks.named<AbstractJPackageTask>("createDistributable")
+    for (formato in listOf(TargetFormat.Msi, TargetFormat.Exe)) tasks.named<AbstractJPackageTask>("package${formato.name}") {
+        dependsOn(app, asistente)
+        val imagen = app.flatMap { it.destinationDir }.map { it.dir(dist.packageName!!) }
+        inputs.dir(imagen)
+        inputs.dir(asistente.map { it.destinationDir })
+        val win = dist.windows
+        val args = listOf(
+            "--type", formato.name.lowercase(), "--name", dist.packageName!!, "--app-version", dist.packageVersion!!,
+            "--vendor", dist.vendor!!, "--description", dist.description!!, "--icon", win.iconFile.get().asFile.path,
+            "--win-dir-chooser", "--win-per-user-install", "--win-shortcut", "--win-menu", "--win-menu-group", win.menuGroup!!,
+            "--win-upgrade-uuid", win.upgradeUuid!!,
+        )
+        val ejecutor = objects.newInstance<Ejecutor>()
+        actions.clear()
+        doLast {
+            val destino = destinationDir.get().asFile
+            destino.deleteRecursively()
+            // WiX lo descarga el plugin
+            val wix = wixToolsetDir.get().asFile
+            ejecutor.exec.exec {
+                environment("PATH", wix.path + File.pathSeparator + System.getenv("PATH"))
+                commandLine(
+                    listOf(File(javaHome.get(), "bin/jpackage.exe").path, "--app-image", imagen.get().asFile.path,
+                        "--resource-dir", asistente.get().destinationDir.path, "--dest", destino.path) + args,
+                )
             }
         }
     }

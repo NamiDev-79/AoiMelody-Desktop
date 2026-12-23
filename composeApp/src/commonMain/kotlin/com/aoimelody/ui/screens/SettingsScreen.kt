@@ -342,7 +342,7 @@ private fun ProfileSummary() {
                 style = AoiText.caption,
             )
             Spacer(Modifier.height(AoiSpace.s3))
-            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s5)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s5), verticalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
                 ProfileFact("Logros", "$achDone / $achTotal") { ctl.ui.root(Screen.Achievements) }
                 ProfileFact("Accesorios", "$accOpen / ${ctl.accessoryCatalog.size}") { ctl.ui.root(Screen.Pet) }
                 ProfileFact("Escuchado", formatListen(listened)) { ctl.ui.root(Screen.Stats) }

@@ -7,6 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -194,6 +202,109 @@ fun Baked(vararg keys: Any?, modifier: Modifier = Modifier, content: @Composable
     ) { content() }
 }
 
+/** Lo que un [Frozen] sabe de su contenido: cuándo ha cambiado y cuántas imágenes le faltan por llegar. */
+private class FrozenContent {
+    val version = mutableIntStateOf(0)
+    val pending = mutableIntStateOf(0)
+}
+
+private val LocalFrozenContent = staticCompositionLocalOf<FrozenContent?> { null }
+
+/** Dentro de un [Frozen], pide repintarlo cuando llegue [value], que se carga en segundo plano; [loading] si aún falta. */
+@Composable
+fun FrozenDependency(value: Any?, loading: Boolean = value == null) {
+    val content = LocalFrozenContent.current ?: return
+    if (loading) DisposableEffect(content) {
+        content.pending.intValue++
+        onDispose { content.pending.intValue-- }
+    }
+    LaunchedEffect(value) { content.version.intValue++ }
+}
+
+/** Decorados ya pintados, para no repetirlos al volver a una pantalla. Solo se usa desde el hilo de la interfaz. */
+private object FrozenCache {
+    private const val MAX_BYTES = 12L * 1024 * 1024
+    private val images = LinkedHashMap<Any, ImageBitmap>()
+    private var bytes = 0L
+
+    operator fun get(key: Any): ImageBitmap? = images.remove(key)?.also { images[key] = it }
+
+    operator fun set(key: Any, image: ImageBitmap) {
+        images.remove(key)?.let { bytes -= size(it) }
+        images[key] = image
+        bytes += size(image)
+        while (bytes > MAX_BYTES && images.size > 1) images.remove(images.keys.first())?.let { bytes -= size(it) }
+    }
+
+    private fun size(i: ImageBitmap) = i.width * 4L * i.height
+}
+
+/** Una toma por cuadro: diez portadas a la vez serían un tirón. */
+private val frozenTurn = Mutex()
+
+/** Una imagen que no llega (archivo roto) no puede dejar el hueco vacío. */
+private const val FROZEN_WAIT_MS = 1500L
+
+/**
+ * Con [enabled], dibuja el contenido una vez y después solo copia la imagen resultante. Es lo que hace fluidos los
+ * equipos sin buena gráfica: mezclar el fondo entero costaba más que todo lo demás junto en cada cuadro.
+ * [keys] son los valores de los que depende el dibujo; lo que se carga solo avisa con [FrozenDependency].
+ * [bleed] es lo que el dibujo (sombras) sobresale de sus límites. Con [shared], para elementos de una lista, la imagen
+ * se guarda entre visitas; con [waitBlank] el hueco espera vacío hasta tenerla.
+ */
+@Composable
+fun Frozen(enabled: Boolean, vararg keys: Any?, modifier: Modifier = Modifier, bleed: Dp = 0.dp, shared: Boolean = false, waitBlank: Boolean = shared, content: @Composable () -> Unit) {
+    if (!enabled) { Box(modifier) { content() }; return }
+    val density = LocalDensity.current
+    val edge = with(density) { bleed.roundToPx() }
+    val key = remember(*keys, density) { keys.toList() + density }
+    val saved = remember(key) { if (shared) FrozenCache[key] else null }
+    if (saved != null) {
+        Box(modifier.drawBehind { drawImage(saved, Offset(-edge.toFloat(), -edge.toFloat())) })
+        return
+    }
+    val layer = rememberGraphicsLayer()
+    val inside = remember { FrozenContent() }
+    val version = inside.version.intValue
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    // Hasta volver a tomarla se enseña la imagen anterior: dibujar el contenido en vivo es justo lo caro
+    var image by remember { mutableStateOf<ImageBitmap?>(null) }
+    var fresh by remember(key, size, version) { mutableStateOf(false) }
+    var recorded by remember(key, size, version) { mutableStateOf(false) }
+    val platform = LocalPlatform.current
+    LaunchedEffect(key, size, version) {
+        if (size == IntSize.Zero) return@LaunchedEffect
+        delay(30) // lo que llega casi junto comparte la misma toma
+        val complete = withTimeoutOrNull(FROZEN_WAIT_MS) { snapshotFlow { inside.pending.intValue == 0 }.first { it } } != null
+        snapshotFlow { recorded }.first { it } // las listas preparan elementos que aún no se ven ni se dibujan
+        frozenTurn.withLock {
+            withFrameNanos { }
+            val taken = platform.freezeImage(layer.toImageBitmap())
+            image = taken
+            if (shared && complete) FrozenCache[key] = taken
+        }
+        fresh = true
+    }
+    Box(
+        modifier.onSizeChanged { size = it }.drawWithContent {
+            val done = image
+            if (!fresh) {
+                layer.record(size = IntSize(this.size.width.toInt() + edge * 2, this.size.height.toInt() + edge * 2)) {
+                    this@drawWithContent.translate(edge.toFloat(), edge.toFloat()) { this@drawWithContent.drawContent() }
+                }
+                recorded = true
+            }
+            when {
+                done != null -> drawImage(
+                    done, dstOffset = IntOffset(-edge, -edge),
+                    dstSize = IntSize(this.size.width.toInt() + edge * 2, this.size.height.toInt() + edge * 2),
+                )
+                !waitBlank -> translate(-edge.toFloat(), -edge.toFloat()) { drawLayer(layer) }
+            }
+        },
+    ) { CompositionLocalProvider(LocalFrozenContent provides inside) { content() } }
+}
+
 /**
  * Imagen desenfocada una sola vez, a resolución reducida, y luego solo dibujada. Sustituye a `Modifier.blur`
  * en fondos: aquel repite el desenfoque a pantalla completa en cada cuadro.
@@ -211,6 +322,7 @@ fun BlurredImage(bmp: ImageBitmap, radius: Dp, modifier: Modifier = Modifier, al
         if (value != null) delay(60)
         value = platform.blurImage(bmp, w, h, sigma, fit)
     }
+    FrozenDependency(baked)
     Box(modifier.onSizeChanged { box = it }) {
         baked?.let { Image(it, null, Modifier.fillMaxSize().alpha(alpha), contentScale = ContentScale.FillBounds) }
     }

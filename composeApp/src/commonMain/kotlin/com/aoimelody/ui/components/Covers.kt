@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +68,7 @@ import com.aoimelody.core.SmartList
 import com.aoimelody.core.stableHue
 import com.aoimelody.model.Playlist
 import com.aoimelody.model.Track
+import com.aoimelody.ui.theme.AoiLook
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiTheme
 import com.aoimelody.ui.theme.LocalAoi
@@ -267,7 +270,12 @@ fun AlbumStack(artPath: String?, seed: String, width: Dp, hovered: Boolean, modi
     val spin by androidx.compose.animation.core.animateFloatAsState(if (hovered) 40f else 0f, androidx.compose.animation.core.tween(dur * 3), label = "spin")
     val shape = RoundedCornerShape(AoiRadius.md)
     val top = (height - side) / 2
-    androidx.compose.foundation.layout.Box(modifier.size(width, height)) {
+    // Cinco recortes, un vinilo y una sombra por álbum: quieto, en modo fluido se copia ya dibujado
+    val still = !hovered && pull == 0f && spin == 0f
+    // Al retirar el ratón sigue dibujada en vivo hasta tener la imagen: vaciar el hueco parpadearía
+    var touched by remember { mutableStateOf(false) }
+    if (hovered) touched = true
+    Frozen(AoiLook.economy && still, c, artPath, seed, width, AoiLook.shadow, AoiLook.cornerScale, AoiLook.cornerSmooth, modifier = modifier.size(width, height), bleed = 24.dp, shared = true, waitBlank = !touched) {
         // Fundas de detrás: la carátula atenuada y teñida, girada
         listOf(Triple(7f, 0.09f, -0.07f), Triple(3f, 0.045f, -0.035f)).forEach { (deg, dx, dy) ->
             androidx.compose.foundation.layout.Box(

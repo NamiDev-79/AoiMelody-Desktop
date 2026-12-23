@@ -190,7 +190,8 @@ private fun HeroRow() {
                 Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
                     GradientButton("Reproducir todo", { ctl.playTracks(ctl.visibleTracks.map { it.id }, shuffle = true) }, icon = Icons.Rounded.Shuffle)
                     GhostButton("Favoritas", { ctl.ui.go(Screen.SmartDetail(SmartList.FAVORITES)) }, icon = Icons.Rounded.Favorite)
-                    GhostButton("Estadísticas", { ctl.ui.root(Screen.Stats) }, icon = Icons.Rounded.Explore)
+                    // En una ventana estrecha no caben tres botones; Estadísticas ya está en el menú
+                    if (!com.aoimelody.ui.theme.AoiLook.narrow) GhostButton("Estadísticas", { ctl.ui.root(Screen.Stats) }, icon = Icons.Rounded.Explore)
                 }
             }
         }
@@ -220,7 +221,7 @@ fun PetCard(modifier: Modifier, todayMs: Long, large: Boolean = false) {
     val pixel = ctl.activePet?.takeIf { ctl.petVisible }
     GlassCard(modifier, corner = AoiRadius.lg, padding = AoiSpace.s5) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PetSlot(if (large) PetSize.Medium else PetSize.Small) { PixelArtBadge("companion/${pet.id}", Icons.Rounded.Pets, ctl.isPlaying, size = 68.dp) }
+            PetSlot(if (large && !com.aoimelody.ui.theme.AoiLook.narrow) PetSize.Medium else PetSize.Small) { PixelArtBadge("companion/${pet.id}", Icons.Rounded.Pets, ctl.isPlaying, size = 68.dp) }
             Spacer(Modifier.width(AoiSpace.s4))
             Column {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
@@ -230,9 +231,9 @@ fun PetCard(modifier: Modifier, todayMs: Long, large: Boolean = false) {
                 if (pixel != null) {
                     // Toda la información de la mascota también existe como texto
                     val st = pixel.pack.stages.getOrNull(ctl.petStageIndex)
-                    Text("Etapa: ${st?.name ?: "1"} · ${ctl.pet.state.label}", style = AoiText.meta)
+                    Text("Etapa: ${st?.name ?: "1"} · ${ctl.pet.state.label}", style = AoiText.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     pixel.pack.stages.getOrNull(ctl.petStageIndex + 1)?.let { nx ->
-                        if (!ctl.petEvolutionPending) Text("Evoluciona a ${nx.name} en el nivel ${nx.level}", style = AoiText.caption)
+                        if (!ctl.petEvolutionPending) Text("Evoluciona a ${nx.name} en el nivel ${nx.level}", style = AoiText.caption, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     Text("Etapa: $stage", style = AoiText.meta)
@@ -240,7 +241,7 @@ fun PetCard(modifier: Modifier, todayMs: Long, large: Boolean = false) {
                 Spacer(Modifier.height(AoiSpace.s1))
                 Text(
                     (if (pixel != null) ctl.petLine else null) ?: mood.second.trimEnd('!', '~').trim(),
-                    style = AoiText.body.copy(fontSize = 13.sp),
+                    style = AoiText.body.copy(fontSize = 13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -252,11 +253,10 @@ fun PetCard(modifier: Modifier, todayMs: Long, large: Boolean = false) {
             )
             Spacer(Modifier.width(AoiSpace.s2))
             if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(title.jp, style = AoiText.jaCaption, modifier = Modifier.padding(bottom = 3.dp))
-            Text(if (com.aoimelody.ui.theme.AoiLook.showJapanese) " · ${title.es}" else title.es, style = AoiText.caption, modifier = Modifier.padding(bottom = 3.dp))
-            Spacer(Modifier.weight(1f))
+            Text(if (com.aoimelody.ui.theme.AoiLook.showJapanese) " · ${title.es}" else title.es, style = AoiText.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(bottom = 3.dp))
             Text(
                 "${li.xpInLevel}/${li.xpForNext} XP",
-                style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontFamily = fonts.sans, fontSize = 11.sp, color = c.inkMuted, fontFeatureSettings = "tnum"), maxLines = 1,
                 modifier = Modifier.padding(bottom = 3.dp),
             )
         }

@@ -70,6 +70,8 @@ import java.nio.file.StandardCopyOption
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
 import javax.swing.JFileChooser
 import java.awt.datatransfer.StringSelection
 
@@ -109,20 +111,6 @@ internal fun blurBitmap(src: ImageBitmap, w: Int, h: Int, sigma: Float, fit: Boo
 class DesktopPlatform : PlatformServices {
     override val audio: AudioEngine = JavaSoundEngine()
     override val supportedExtensions = com.aoimelody.audio.Ffmpeg.javaSoundExtensions + com.aoimelody.audio.Ffmpeg.extraExtensions
-    override val appIcon: ImageBitmap by lazy {
-        val svgBytes = DesktopPlatform::class.java.getResourceAsStream("/app-icon-dark.svg")?.use { it.readBytes() }
-        if (svgBytes != null) {
-            val dom = SVGDOM(Data.makeFromBytes(svgBytes))
-            val size = 256
-            dom.setContainerSize(size.toFloat(), size.toFloat())
-            val surface = Surface.makeRasterN32Premul(size, size)
-            dom.render(surface.canvas)
-            surface.makeImageSnapshot().toComposeImageBitmap()
-        } else {
-            val bytes = DesktopPlatform::class.java.getResourceAsStream("/aoi_icon.png")!!.use { it.readBytes() }
-            Image.makeFromEncoded(bytes).toComposeImageBitmap()
-        }
-    }
     override val fonts: AoiFonts by lazy {
         AoiFonts(
             sans = FontFamily(
@@ -186,6 +174,17 @@ class DesktopPlatform : PlatformServices {
         }
         (artEvictedBytes > ART_CACHE_MAX_BYTES).also { full -> if (full) artEvictedBytes = 0 }
     }
+
+    override val lowEndDevice = Runtime.getRuntime().availableProcessors() <= 2
+
+    /**
+     * Pocas imágenes a la vez y con prioridad baja: al abrir Álbumes se pedían decenas de golpe y dejaban sin
+     * procesador a la interfaz.
+     */
+    private val artDispatcher = Executors.newFixedThreadPool((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)) { r ->
+        Thread(r, "caratulas").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 2 }
+    }.asCoroutineDispatcher()
+    private val thumbs = ArtThumbs(File(dataDir, "thumbs"))
 
     override fun trimMemory() {
         synchronized(artCache) { artCache.clear(); artCacheBytes = 0 }
@@ -269,10 +268,12 @@ class DesktopPlatform : PlatformServices {
 
     override suspend fun loadArtwork(path: String, maxSize: Int): ImageBitmap? {
         cachedArtwork(path, maxSize)?.let { return it }
-        return withContext(Dispatchers.IO) {
+        return withContext(artDispatcher) {
             runCatching {
-                val bytes = File(path).readBytes()
-                val img = Image.makeFromEncoded(bytes)
+                val file = File(path)
+                val thumb = thumbs.read(file, maxSize)
+                val img = Image.makeFromEncoded(thumb ?: file.readBytes())
+                val opaque = img.imageInfo.isOpaque
                 val scaled = if (img.width > maxSize || img.height > maxSize) {
                     val ratio = maxSize.toFloat() / maxOf(img.width, img.height)
                     val w = (img.width * ratio).toInt().coerceAtLeast(1)
@@ -281,6 +282,7 @@ class DesktopPlatform : PlatformServices {
                     surface.canvas.drawImageRect(img, Rect.makeWH(w.toFloat(), h.toFloat()))
                     surface.makeImageSnapshot().also { surface.close(); img.close() }
                 } else img
+                if (thumb == null && scaled !== img) thumbs.write(file, maxSize, scaled, opaque)
                 val bmp = scaled.toComposeImageBitmap()
                 scaled.close()
                 cacheArtwork("$maxSize|$path", bmp)

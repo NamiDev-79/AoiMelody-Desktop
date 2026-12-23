@@ -132,7 +132,7 @@ fun StatsScreen() {
     val insights = remember(s, prev) { StatsEngine.insights(s, prev) }
     // Las cifras y gráficas «crecen» al entrar y al cambiar de periodo.
     val grow = remember { Animatable(0f) }
-    LaunchedEffect(period) { grow.snapTo(0f); grow.animateTo(1f, tween(if (AoiLook.reduceMotion) 0 else 900, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(period) { grow.snapTo(0f); grow.animateTo(1f, tween(if (AoiLook.reduceMotion || AoiLook.economy) 0 else 900, easing = FastOutSlowInEasing)) }
     val g = grow.value
     val prevLabel = when (period) { 0 -> "vs 7 días anteriores"; 1 -> "vs 30 días anteriores"; 2 -> "vs año anterior"; else -> "" }
 

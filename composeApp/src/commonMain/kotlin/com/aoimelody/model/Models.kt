@@ -156,6 +156,8 @@ data class Settings(
     /** 0 compacta · 1 normal · 2 amplia. */
     val spacing: Int = 1,
     val reduceMotion: Boolean = false,
+    /** 0 automático (según el equipo) · 1 calidad · 2 fluidez. No forma parte de los perfiles de aspecto: depende del equipo. */
+    val performance: Int = 0,
     val showJapanese: Boolean = false,
     val washStrength: Float = 1f,
     /** Estilo de las manchas del fondo (ver WashStyles): 0 clásica. */

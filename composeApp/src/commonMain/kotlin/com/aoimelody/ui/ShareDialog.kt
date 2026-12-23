@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Link
@@ -75,7 +73,7 @@ fun ShareDialog(track: Track, close: () -> Unit) {
     val image = { platform.renderImage(template.width, template.height, ShareTemplate.SCALE) { AoiMelodyTheme(theme, platform.fonts) { ShareCard(template, data) } } }
 
     Modal(close, 760.dp) {
-        Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(AoiSpace.s5)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s5)) {
             Box(Modifier.size(330.dp, 480.dp), contentAlignment = Alignment.Center) { CardPreview(template, data, 330.dp, 480.dp) }
             Column(Modifier.weight(1f)) {
                 ModalTitle("Compartir canción", "シェア")

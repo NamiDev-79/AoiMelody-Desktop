@@ -21,6 +21,7 @@ import com.aoimelody.model.Settings
 import com.aoimelody.model.look
 import com.aoimelody.model.saveLookProfile
 import com.aoimelody.model.withLook
+import com.aoimelody.ui.theme.AoiLook
 import com.aoimelody.ui.components.Hsv
 import com.aoimelody.ui.components.SquareColorPicker
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -327,6 +328,18 @@ fun CustomizeScreen() {
             item {
                 Section("Movimiento", "アニメーション", Icons.Rounded.Speed) {
                     ToggleRow("Reducir movimiento", "Quita transiciones y deja quietos el fondo y la mascota", s.reduceMotion) { v -> ctl.updateSettings { it.copy(reduceMotion = v) } }
+                    SettingRow(
+                        "Rendimiento",
+                        when (s.performance) {
+                            1 -> "Todas las transiciones y el fondo en movimiento"
+                            2 -> "Cambios de pantalla inmediatos y fondo quieto"
+                            else -> if (AoiLook.economy) "Este equipo usa el modo fluido" else "Este equipo usa la calidad completa"
+                        },
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
+                            listOf("Automático", "Calidad", "Fluidez").forEachIndexed { i, l -> Chip(l, s.performance == i, { ctl.updateSettings { it.copy(performance = i) } }) }
+                        }
+                    }
                 }
             }
 
@@ -532,8 +545,8 @@ fun CustomizeScreen() {
 
         }
 
-        // Vista previa fija
-        Column(
+        // Vista previa fija; en una ventana estrecha se deja todo el sitio a los controles (los cambios se ven igual en la app)
+        if (!com.aoimelody.ui.theme.AoiLook.narrow) Column(
             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = AoiSpace.s6, bottom = AoiSpace.s6),
             verticalArrangement = Arrangement.spacedBy(AoiSpace.s4),
         ) {

@@ -175,7 +175,13 @@ fun AppBackground(
     customBgScale: Int = 0,
 ) {
     val c = LocalAoi.current
-    Box(Modifier.fillMaxSize()) {
+    // Un fondo que no se mueve se mezcla una sola vez; en modo fluido la deriva (un píxel por segundo) se detiene
+    val moving = animated && !AoiLook.economy
+    val drifts = moving && !AoiLook.reduceMotion && c.washOpacity * AoiLook.wash > 0f
+    Frozen(
+        !drifts, c, artPath, artBackdrop, AoiLook.wash, AoiLook.washStyle,
+        customBgPath, customBgOpacity, customBgBlur, customBgDim, customBgTint, customBgScale, modifier = Modifier.fillMaxSize(),
+    ) {
         Canvas(Modifier.fillMaxSize()) { drawRect(c.surfaceBase) }
         if (customBgPath.isNotBlank()) {
             CustomBackgroundLayer(customBgPath, customBgOpacity, customBgBlur, customBgDim, customBgTint, customBgScale)
@@ -185,7 +191,7 @@ fun AppBackground(
                 BlurredImage(bmp, 90.dp, Modifier.fillMaxSize(), if (c.dark) 0.16f else 0.12f)
             }
         }
-        WatercolorLayer(animated)
+        WatercolorLayer(moving)
     }
 }
 
@@ -243,6 +249,7 @@ fun WatercolorLayer(animated: Boolean, modifier: Modifier = Modifier) {
                 stains.mapIndexed { i, st -> platform.freezeImage(shrink(renderWatercolor(style, washPalette(style, i, colors, c.dark), st.seed), WC_STORED)) }
             }
         }
+        FrozenDependency(bitmaps)
         val bmps = bitmaps ?: return
         Canvas(modifier.fillMaxSize()) {
             val unit = size.width

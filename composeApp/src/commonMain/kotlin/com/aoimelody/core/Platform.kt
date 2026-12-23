@@ -49,8 +49,6 @@ interface PlatformServices {
     /** Descargas de música con yt-dlp. */
     val downloader: DownloaderService
     val supportedExtensions: Set<String>
-    /** Icono de la aplicación. */
-    val appIcon: ImageBitmap
     /** Tipografías del sistema de diseño AoiMelody. */
     val fonts: AoiFonts get() = AoiFonts()
 
@@ -73,6 +71,8 @@ interface PlatformServices {
     suspend fun blurImage(src: ImageBitmap, w: Int, h: Int, sigma: Float, fit: Boolean): ImageBitmap
     /** Marca la imagen como definitiva: sin esto se copia y se vuelve a subir a la GPU en cada cuadro. */
     fun freezeImage(img: ImageBitmap): ImageBitmap = img
+    /** Procesador de gama baja: en automático, la interfaz usa el modo fluido. */
+    val lowEndDevice: Boolean get() = false
     /** Libera cachés que se pueden volver a crear (la ventana dejó de verse). */
     fun trimMemory() {}
     /** Letra local por prioridad: versión del usuario, .lrc junto al archivo, incrustada y caché. */

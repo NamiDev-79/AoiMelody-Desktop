@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -132,16 +133,19 @@ fun Modal(onDismiss: () -> Unit, width: Dp = 440.dp, content: @Composable Column
     val shape = RoundedCornerShape(AoiRadius.lg)
     Box(
         Modifier.fillMaxSize().background(c.night.copy(alpha = 0.55f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .padding(AoiSpace.s4),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(width)
+            Modifier.widthIn(max = width).fillMaxWidth()
                 .aoiShadow2(shape, c.dark)
                 // Base opaca: con el vidrio muy transparente se leería lo de detrás
                 .background(c.surfaceBase, shape)
                 .glassSurface(shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                // Si la ventana es más baja que el diálogo, se desplaza en vez de cortarse
+                .verticalScroll(rememberScrollState())
                 .padding(AoiSpace.s5),
             content = content,
         )
@@ -290,7 +294,7 @@ fun DialogHost() {
             val remaining = ctl.sleepAt?.let { ((it - nowMs()) / 60_000).coerceAtLeast(0) }
             if (remaining != null) Text("Activo: se pausará en $remaining min", style = AoiText.label.copy(color = c.aoiInk, fontFeatureSettings = "tnum"), modifier = Modifier.padding(bottom = AoiSpace.s3))
             if (ctl.sleepAfterTrack) Text("Activo: al terminar la canción actual", style = AoiText.label.copy(color = c.aoiInk), modifier = Modifier.padding(bottom = AoiSpace.s3))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 15, 30, 45, 60, 90).forEach { m -> Chip("$m min", false, { ctl.setSleepTimer(m); close() }) }
             }
             Spacer(Modifier.height(10.dp))
@@ -643,13 +647,14 @@ fun Onboarding() {
     val shape = RoundedCornerShape(AoiRadius.lg)
     Box(
         Modifier.fillMaxSize().background(c.surfaceBase.copy(alpha = 0.92f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .padding(AoiSpace.s4),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(620.dp)
+            Modifier.widthIn(max = 620.dp).fillMaxWidth()
                 .aoiShadow2(shape, c.dark)
-                .glassSurface(shape).padding(AoiSpace.s6),
+                .glassSurface(shape).verticalScroll(rememberScrollState()).padding(AoiSpace.s6),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

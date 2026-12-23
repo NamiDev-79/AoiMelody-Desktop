@@ -20,6 +20,8 @@ import com.aoimelody.model.RepeatMode
 import com.aoimelody.model.Settings
 import com.aoimelody.model.Track
 import com.aoimelody.model.TrackUser
+import androidx.compose.runtime.derivedStateOf
+import kotlinx.datetime.LocalDate
 import com.aoimelody.ui.theme.Themes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,10 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     // ── Biblioteca ──
     var tracks by mutableStateOf<List<Track>>(emptyList()); private set
     val hiddenTrackIds = mutableStateListOf<String>()
-    val visibleTracks: List<Track> get() = tracks.filterNot { it.id in hiddenTrackIds }
+    private val visibleState = derivedStateOf {
+        if (hiddenTrackIds.isEmpty()) tracks else hiddenTrackIds.toHashSet().let { hidden -> tracks.filterNot { it.id in hidden } }
+    }
+    val visibleTracks: List<Track> get() = visibleState.value
     var trackById by mutableStateOf<Map<String, Track>>(emptyMap()); private set
     val user = mutableStateMapOf<String, TrackUser>()
     val playlists = mutableStateListOf<Playlist>()
@@ -1432,8 +1437,15 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     fun todayListenedMs(): Long {
         val d = today()
         liveListenedStep // lo que observa la interfaz
-        return events.filter { localDate(it.at) == d }.sumOf { it.listenedMs } + liveListenedMs
+        // Se pide en cada redibujo de Inicio; convertir miles de fechas cada vez se nota en equipos lentos
+        val log = events
+        val saved = todaySum?.takeIf { it.log === log && it.day == d }
+            ?: TodaySum(log, d, log.filter { localDate(it.at) == d }.sumOf { it.listenedMs }).also { todaySum = it }
+        return saved.ms + liveListenedMs
     }
+
+    private class TodaySum(val log: List<PlayEvent>, val day: LocalDate, val ms: Long)
+    private var todaySum: TodaySum? = null
 
     fun resetStats() {
         events = emptyList()

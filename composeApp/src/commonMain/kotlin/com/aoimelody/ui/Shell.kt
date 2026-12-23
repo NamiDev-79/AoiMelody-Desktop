@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -105,7 +106,7 @@ fun TitleBar(chrome: WindowChrome) {
     Box(Modifier.fillMaxWidth().height(54.dp)) {
         chrome.dragArea(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
         Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(236.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.width(if (AoiLook.narrow) 200.dp else 236.dp), contentAlignment = Alignment.CenterStart) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AoiIsotipo(Modifier.size(30.dp), compact = true)
                     Spacer(Modifier.width(10.dp))
@@ -117,24 +118,28 @@ fun TitleBar(chrome: WindowChrome) {
             }
             IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, { ctl.ui.back() }, enabled = ctl.ui.backStack.size > 1 || ctl.ui.nowPlayingOpen, size = 36.dp, iconSize = 20.dp, description = "Volver")
             Spacer(Modifier.width(10.dp))
-            AoiTextField(
-                value = ctl.search,
-                onChange = {
-                    ctl.search = it
-                    if (it.isNotBlank() && ctl.ui.screen != Screen.Search) ctl.ui.go(Screen.Search)
-                },
-                placeholder = "Buscar canciones, artistas, álbumes (Ctrl+F)",
-                modifier = Modifier.width(400.dp).focusRequester(ctl.ui.searchFocus),
-                leading = { Icon(Icons.Rounded.Search, null, tint = c.inkMuted, modifier = Modifier.size(18.dp)) },
-            )
-            Spacer(Modifier.width(8.dp))
-            GhostButton(
-                text = if (ctl.scanning) "Escaneando…" else "Re-escanear",
-                onClick = { ctl.rescan() },
-                icon = Icons.Rounded.Refresh,
-                small = true,
-            )
-            Spacer(Modifier.weight(1f))
+            // Este grupo cede sitio: los botones de la ventana tienen que verse siempre, pegados al borde
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                AoiTextField(
+                    value = ctl.search,
+                    onChange = {
+                        ctl.search = it
+                        if (it.isNotBlank() && ctl.ui.screen != Screen.Search) ctl.ui.go(Screen.Search)
+                    },
+                    placeholder = if (AoiLook.narrow) "Buscar (Ctrl+F)" else "Buscar canciones, artistas, álbumes (Ctrl+F)",
+                    modifier = Modifier.weight(1f, fill = false).widthIn(max = 400.dp).fillMaxWidth().focusRequester(ctl.ui.searchFocus),
+                    leading = { Icon(Icons.Rounded.Search, null, tint = c.inkMuted, modifier = Modifier.size(18.dp)) },
+                )
+                Spacer(Modifier.width(8.dp))
+                if (AoiLook.narrow) IconBtn(Icons.Rounded.Refresh, { ctl.rescan() }, enabled = !ctl.scanning, size = 36.dp, iconSize = 20.dp, description = if (ctl.scanning) "Escaneando…" else "Re-escanear")
+                else GhostButton(
+                    text = if (ctl.scanning) "Escaneando…" else "Re-escanear",
+                    onClick = { ctl.rescan() },
+                    icon = Icons.Rounded.Refresh,
+                    small = true,
+                )
+            }
+            Spacer(Modifier.width(AoiSpace.s2))
             val streak = remember(ctl.events.size) { StatsEngine.streaks(ctl.events).first }
             if (streak > 0) {
                 HeaderChip(onClick = { ctl.ui.go(Screen.Stats) }) {

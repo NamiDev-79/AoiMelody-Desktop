@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos del asistente en español. jpackage no trae este idioma: se le da con el nombre del inglés, que es el que usa. -->
+<WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+  <String Id="message.install.dir.exist">La carpeta [INSTALLDIR] ya existe. ¿Quieres instalar en ella de todas formas?</String>
+  <String Id="MainFeatureTitle">AoiMelody</String>
+  <String Id="DowngradeErrorMessage">Ya hay instalada una versión más reciente de [ProductName]. La instalación se cerrará.</String>
+  <String Id="DisallowUpgradeErrorMessage">Ya hay instalada una versión anterior de [ProductName]. La instalación se cerrará.</String>
+
+  <String Id="ShortcutPromptDlg_Title">Instalación de [ProductName]</String>
+  <String Id="ShortcutPromptDlgTitle">{\WixUI_Font_Title}Accesos directos</String>
+  <String Id="ShortcutPromptDlgBannerBitmap">WixUI_Bmp_Banner</String>
+  <String Id="ShortcutPromptDlgDescription">Elige qué accesos directos crear.</String>
+  <String Id="ShortcutPromptDlgDesktopShortcutControlLabel">Crear acceso directo en el escritorio</String>
+  <String Id="ShortcutPromptDlgStartMenuShortcutControlLabel">Crear acceso directo en el menú Inicio</String>
+  <String Id="InstallDirNotEmptyDlg_Title">Instalación de [ProductName]</String>
+  <String Id="ContextMenuCommandLabel">Abrir con [ProductName]</String>
+
+  <String Id="WelcomeDlg_Title">Instalación de [ProductName]</String>
+  <String Id="WelcomeDlgTitle">{\WixUI_Font_Bigger}Te damos la bienvenida a AoiMelody</String>
+  <String Id="WelcomeDlgDescription">Tu música, con estética J-pop. Este asistente instalará [ProductName] en tu equipo. Si ya lo tenías, se actualizará y conservará tu biblioteca, tus estadísticas y tu mascota. Si está abierto, se cerrará.</String>
+  <String Id="InstallDirDlgDescription">Elige dónde instalar AoiMelody o deja la carpeta propuesta.</String>
+  <String Id="VerifyReadyDlgInstallText">Pulsa Instalar para empezar. Si quieres revisar la carpeta de destino, pulsa Atrás.</String>
+  <String Id="ExitDialogTitle">{\WixUI_Font_Bigger}AoiMelody está listo</String>
+  <String Id="ExitDialogDescription">Pulsa Finalizar para cerrar el asistente. Encontrarás AoiMelody en el escritorio y en el menú Inicio.</String>
+</WixLocalization>

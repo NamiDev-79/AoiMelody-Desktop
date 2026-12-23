@@ -13,6 +13,9 @@ import com.aoimelody.ui.components.PetEvolutionOverlay
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.runtime.key
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +41,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -87,12 +92,12 @@ fun AppController.activeTheme(): AoiTheme {
 
 /** Proveedores comunes (controlador, plataforma, tema y escala de UI). */
 @Composable
-fun AoiProviders(ctl: AppController, content: @Composable () -> Unit) {
+fun AoiProviders(ctl: AppController, scale: Float = ctl.settings.uiScale, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(
         LocalController provides ctl,
         LocalPlatform provides ctl.platform,
-        LocalDensity provides Density(density.density * ctl.settings.uiScale, density.fontScale),
+        LocalDensity provides Density(density.density * scale, density.fontScale),
     ) {
         val s = ctl.settings
         // Estado visual de Personalización (observable: se recompone al cambiar)
@@ -104,6 +109,7 @@ fun AoiProviders(ctl: AppController, content: @Composable () -> Unit) {
         AoiLook.borders = s.cardBorders
         AoiLook.spacing = s.spacing
         AoiLook.reduceMotion = s.reduceMotion
+        AoiLook.economy = when (s.performance) { 1 -> false; 2 -> true; else -> AoiLook.softwareRender || ctl.platform.lowEndDevice }
         AoiLook.showJapanese = s.showJapanese
         AoiLook.wash = s.washStrength
         AoiLook.washStyle = s.washStyle
@@ -122,13 +128,21 @@ fun AoiProviders(ctl: AppController, content: @Composable () -> Unit) {
 
 @Composable
 fun App(ctl: AppController, chrome: WindowChrome) {
-    AoiProviders(ctl) {
+    // La interfaz se adapta a la ventana: en una pantalla pequeña baja de escala lo justo para que quepa todo
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current.density
+    val scale by remember(window, density) {
+        derivedStateOf { window.containerSize.let { fittingScale(it.width / density, it.height / density, ctl.settings.uiScale) } }
+    }
+    val narrow by remember(window, density) { derivedStateOf { window.containerSize.width / density / scale < ROOMY_W } }
+    AoiLook.narrow = narrow
+    AoiProviders(ctl, scale) {
         val s = ctl.settings
         // Con «Reproduciendo» abierto del todo, lo que queda debajo ni se dibuja ni se anima
         val active = LocalUiActive.current
         var settledOpen by remember { mutableStateOf(false) }
         LaunchedEffect(ctl.ui.nowPlayingOpen) {
-            if (ctl.ui.nowPlayingOpen) delay(450)
+            if (ctl.ui.nowPlayingOpen && !AoiLook.economy) delay(450)
             settledOpen = ctl.ui.nowPlayingOpen
         }
         val covered = { settledOpen && ctl.ui.nowPlayingOpen }
@@ -154,7 +168,7 @@ fun App(ctl: AppController, chrome: WindowChrome) {
                 val nav = ctl.settings.navStyle
                 Row(Modifier.weight(1f)) {
                     when (nav) {
-                        NavStyle.PANEL, NavStyle.SIDEBAR -> Sidebar(Modifier.width(250.dp).fillMaxHeight())
+                        NavStyle.PANEL, NavStyle.SIDEBAR -> Sidebar(Modifier.width(if (narrow) 214.dp else 250.dp).fillMaxHeight())
                         NavStyle.RAIL -> NavRail(Modifier.fillMaxHeight())
                         else -> {}
                     }
@@ -180,8 +194,8 @@ fun App(ctl: AppController, chrome: WindowChrome) {
             PetEvolutionOverlay()
             AnimatedVisibility(
                 ctl.ui.nowPlayingOpen,
-                enter = slideInVertically(tween(380)) { it } + fadeIn(),
-                exit = slideOutVertically(tween(300)) { it } + fadeOut(),
+                enter = if (AoiLook.economy) EnterTransition.None else slideInVertically(tween(380)) { it } + fadeIn(),
+                exit = if (AoiLook.economy) ExitTransition.None else slideOutVertically(tween(300)) { it } + fadeOut(),
             ) {
                 NowPlayingScreen(chrome)
             }
@@ -211,30 +225,35 @@ private fun FloatingRightPanel(modifier: Modifier, width: Dp) {
 @Composable
 private fun ScreenHost() {
     val ctl = LocalController.current
-    Crossfade(ctl.ui.screen, animationSpec = tween(220)) { screen ->
-        when (screen) {
-            Screen.Home -> HomeScreen()
-            Screen.Songs -> SongsScreen()
-            Screen.Albums -> AlbumsScreen()
-            is Screen.AlbumDetail -> AlbumDetailScreen(screen.key)
-            Screen.Artists -> ArtistsScreen()
-            is Screen.ArtistDetail -> ArtistDetailScreen(screen.name)
-            Screen.Genres -> GenresScreen()
-            is Screen.GenreDetail -> GenreDetailScreen(screen.name)
-            Screen.Folders -> FoldersScreen()
-            is Screen.FolderDetail -> FolderDetailScreen(screen.path)
-            Screen.Downloads -> DownloadsScreen()
-            Screen.Playlists -> PlaylistsScreen()
-            is Screen.PlaylistDetail -> PlaylistDetailScreen(screen.id)
-            is Screen.SmartDetail -> SmartDetailScreen(screen.list)
-            Screen.Stats -> StatsScreen()
-            is Screen.Recap -> com.aoimelody.ui.screens.RecapScreen(screen.year, screen.month)
-            Screen.Achievements -> AchievementsScreen()
-            Screen.Pet -> com.aoimelody.ui.screens.PetScreen()
-            Screen.Settings -> SettingsScreen()
-            Screen.Customize -> com.aoimelody.ui.screens.CustomizeScreen()
-            Screen.Search -> SearchScreen()
-        }
+    // Fundir dos pantallas obliga a componer y dibujar ambas a la vez, justo cuando la nueva se está cargando
+    if (AoiLook.economy) key(ctl.ui.screen) { ScreenContent(ctl.ui.screen) }
+    else Crossfade(ctl.ui.screen, animationSpec = tween(220)) { screen -> ScreenContent(screen) }
+}
+
+@Composable
+private fun ScreenContent(screen: Screen) {
+    when (screen) {
+        Screen.Home -> HomeScreen()
+        Screen.Songs -> SongsScreen()
+        Screen.Albums -> AlbumsScreen()
+        is Screen.AlbumDetail -> AlbumDetailScreen(screen.key)
+        Screen.Artists -> ArtistsScreen()
+        is Screen.ArtistDetail -> ArtistDetailScreen(screen.name)
+        Screen.Genres -> GenresScreen()
+        is Screen.GenreDetail -> GenreDetailScreen(screen.name)
+        Screen.Folders -> FoldersScreen()
+        is Screen.FolderDetail -> FolderDetailScreen(screen.path)
+        Screen.Downloads -> DownloadsScreen()
+        Screen.Playlists -> PlaylistsScreen()
+        is Screen.PlaylistDetail -> PlaylistDetailScreen(screen.id)
+        is Screen.SmartDetail -> SmartDetailScreen(screen.list)
+        Screen.Stats -> StatsScreen()
+        is Screen.Recap -> com.aoimelody.ui.screens.RecapScreen(screen.year, screen.month)
+        Screen.Achievements -> AchievementsScreen()
+        Screen.Pet -> com.aoimelody.ui.screens.PetScreen()
+        Screen.Settings -> SettingsScreen()
+        Screen.Customize -> com.aoimelody.ui.screens.CustomizeScreen()
+        Screen.Search -> SearchScreen()
     }
 }
 

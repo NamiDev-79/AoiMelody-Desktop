@@ -34,13 +34,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Notification
-import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import com.aoimelody.core.AppController
 import com.aoimelody.core.WindowChrome
@@ -48,17 +45,19 @@ import com.aoimelody.platform.DesktopPlatform
 import com.aoimelody.ui.App
 import com.aoimelody.ui.MiniPlayer
 import com.aoimelody.ui.MiniStyles
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.painter.BitmapPainter
+import com.aoimelody.ui.TrayMenu
+import com.aoimelody.ui.TrayMenuSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import java.awt.Cursor
 import java.awt.GraphicsEnvironment
+import java.awt.Point
 import java.awt.datatransfer.DataFlavor
 import java.io.File
 import java.util.logging.Level
 import java.util.logging.Logger
+import javax.swing.SwingUtilities
 import javax.swing.UIManager
 
 // Referencia fuerte: si el logger se recolecta, vuelve a su nivel por defecto.
@@ -87,39 +86,54 @@ fun main(args: Array<String>) {
     if (args.isNotEmpty()) ctl.openPaths(args.toList(), play = true)
 
     application {
-        val icon = remember { BitmapPainter(platform.appIcon, filterQuality = FilterQuality.High) }
         var trayHidden by remember { mutableStateOf(false) }
         val quit = {
             ctl.shutdown()
             exitApplication()
         }
 
-        val trayState = rememberTrayState()
+        LaunchedEffect(Unit) { QuitSignal.listen(platform.dataDir) { SwingUtilities.invokeLater { quit() } } }
+
+        val trayState = remember { AoiTrayState() }
         LaunchedEffect(Unit) {
             // Aviso del sistema solo si la app no está a la vista (bandeja o mini reproductor).
             ctl.systemNotifier = { title, message ->
-                if (ctl.miniMode || trayHidden) trayState.sendNotification(Notification(title, message))
+                if (ctl.miniMode || trayHidden) trayState.notify(title, message)
             }
         }
 
-        Tray(
-            state = trayState,
-            icon = icon,
+        // ───────────── Ventana principal ─────────────
+        val fit = remember { windowFit(workArea().size) }
+        val state = rememberWindowState(size = DpSize(fit.size.width.dp, fit.size.height.dp), position = WindowPosition(Alignment.Center))
+        var opened by remember { mutableStateOf(false) }
+
+        // ───────────── Bandeja del sistema ─────────────
+        var trayMenuAt by remember { mutableStateOf<Point?>(null) }
+        var raise by remember { mutableStateOf(0) }
+        val showMain = {
+            trayMenuAt = null
+            trayHidden = false
+            ctl.miniMode = false
+            state.isMinimized = false
+            raise++
+        }
+        AoiTray(
+            trayState,
             tooltip = "AoiMelody 青" + (ctl.current?.let { " — ${it.title}" } ?: ""),
-            onAction = { trayHidden = false; ctl.miniMode = false },
-        ) {
-            Item(if (ctl.isPlaying) "⏸ Pausar" else "▶ Reproducir", onClick = { ctl.togglePlay() })
-            Item("⏭ Siguiente", onClick = { ctl.next() })
-            Item("⏮ Anterior", onClick = { ctl.previous() })
-            Separator()
-            Item("Mini reproductor", onClick = { trayHidden = false; ctl.miniMode = true; ctl.noteMiniUsed() })
-            Item("Mostrar AoiMelody", onClick = { trayHidden = false; ctl.miniMode = false })
-            Separator()
-            Item("Salir", onClick = quit)
+            onOpen = { showMain() },
+            onMenu = { trayMenuAt = it },
+        )
+        trayMenuAt?.let { at ->
+            TrayMenuWindow(at, TrayMenuSize, onClose = { trayMenuAt = null }) {
+                TrayMenu(
+                    ctl,
+                    onShow = { showMain() },
+                    onMini = { trayMenuAt = null; trayHidden = false; ctl.miniMode = true; ctl.noteMiniUsed() },
+                    onQuit = { trayMenuAt = null; quit() },
+                )
+            }
         }
 
-        // ───────────── Ventana principal ─────────────
-        val state = rememberWindowState(size = DpSize(1360.dp, 860.dp), position = WindowPosition(Alignment.Center))
         // El reloj de la mascota se detiene con la ventana minimizada u oculta
         LaunchedEffect(state.isMinimized, trayHidden, ctl.miniMode) {
             ctl.pet.paused = trayHidden || (!ctl.miniMode && state.isMinimized)
@@ -154,13 +168,36 @@ fun main(args: Array<String>) {
             state = state,
             visible = !ctl.miniMode && !trayHidden,
             title = "AoiMelody 青",
-            icon = icon,
             undecorated = true,
             onKeyEvent = { ctl.handleKey(it) },
         ) {
+            // Pedida desde la bandeja, sale por delante de las demás
+            LaunchedEffect(raise) { if (raise > 0) window.toFront() }
             LaunchedEffect(Unit) {
-                window.minimumSize = java.awt.Dimension(1000, 680)
+                window.iconImages = AppIcons.all
+                window.minimumSize = fit.min
+                AoiLook.softwareRender = window.renderApi.name.startsWith("SOFTWARE")
                 window.maximizedBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                if (!opened && fit.maximized) {
+                    // Con los límites ya puestos (sin ellos taparía la barra de tareas) y la ventana en pantalla:
+                    // antes de mostrarse, el sistema la devuelve a su tamaño normal
+                    while (!window.isShowing) delay(16)
+                    delay(50)
+                    state.placement = WindowPlacement.Maximized
+                }
+                opened = true
+            }
+            // Al pasar a una pantalla más pequeña (o cambiar su resolución o escala), la ventana se encoge para caber
+            DisposableEffect(Unit) {
+                val onScreen = java.beans.PropertyChangeListener {
+                    val work = workArea(window.graphicsConfiguration)
+                    window.minimumSize = windowFit(work.size).min
+                    if (state.placement == WindowPlacement.Floating && (window.width > work.width || window.height > work.height)) {
+                        window.bounds = keepInside(window.bounds, work)
+                    }
+                }
+                window.addPropertyChangeListener("graphicsConfiguration", onScreen)
+                onDispose { window.removePropertyChangeListener("graphicsConfiguration", onScreen) }
             }
             // Sin foco un rato, la memoria que no se está usando queda para las demás apps
             val focused = LocalWindowInfo.current.isWindowFocused
@@ -210,8 +247,8 @@ fun main(args: Array<String>) {
                         detectDragGestures { change, drag ->
                             change.consume()
                             val s = state.size
-                            val w = if (dx) (s.width + drag.x.toDp()).coerceAtLeast(1000.dp) else s.width
-                            val h = if (dy) (s.height + drag.y.toDp()).coerceAtLeast(680.dp) else s.height
+                            val w = if (dx) (s.width + drag.x.toDp()).coerceAtLeast(window.minimumSize.width.dp) else s.width
+                            val h = if (dy) (s.height + drag.y.toDp()).coerceAtLeast(window.minimumSize.height.dp) else s.height
                             state.size = DpSize(w, h)
                         }
                     }
@@ -256,13 +293,13 @@ fun main(args: Array<String>) {
                 onCloseRequest = { ctl.miniMode = false },
                 state = miniState,
                 title = "AoiMelody mini",
-                icon = icon,
                 undecorated = true,
                 transparent = true,
                 alwaysOnTop = true,
                 resizable = false,
                 onKeyEvent = { ctl.handleKey(it) },
             ) {
+                LaunchedEffect(Unit) { window.iconImages = AppIcons.all }
                 MiniPlayer(
                     ctl,
                     dragArea = { m, content -> WindowDraggableArea(m) { content() } },

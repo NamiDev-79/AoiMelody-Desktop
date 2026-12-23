@@ -187,6 +187,7 @@ fun rememberArtwork(path: String?, size: Int): ImageBitmap? {
     val state = produceState(initialValue = path?.let { platform.cachedArtwork(it, size) }, path, size) {
         value = if (path == null) null else platform.loadArtwork(path, size)
     }
+    FrozenDependency(state.value, loading = path != null && state.value == null)
     return state.value
 }
 
