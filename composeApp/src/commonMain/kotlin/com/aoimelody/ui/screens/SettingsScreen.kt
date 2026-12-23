@@ -1,5 +1,7 @@
 package com.aoimelody.ui.screens
 
+import kotlin.math.roundToInt
+import androidx.compose.material.icons.rounded.SportsEsports
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.IconTile
 import com.aoimelody.ui.components.PetSize
@@ -44,15 +46,18 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -71,7 +76,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aoimelody.core.APP_VERSION
 import com.aoimelody.core.DialogState
+import com.aoimelody.core.SupportTopic
+import com.aoimelody.core.LocalPlatform
 import com.aoimelody.core.Screen
 import com.aoimelody.core.Pets
 import com.aoimelody.ui.components.AoiSwitch
@@ -152,6 +160,17 @@ fun SettingsScreen() {
             }
         }
 
+        // ── Notificaciones
+        item {
+            Section("Notificaciones", "通知", Icons.Rounded.Notifications) {
+                ToggleRow(
+                    "Mostrar notificaciones",
+                    if (s.notifications) "Avisos de la cola, playlists, descargas, logros, niveles y mascota" else "Desactivadas. Solo se avisa si algo falla",
+                    s.notifications,
+                ) { v -> ctl.setNotifications(v) }
+            }
+        }
+
         // ── Reproducción
         item {
             Section("Reproducción", "再生", Icons.Rounded.Headphones) {
@@ -162,8 +181,34 @@ fun SettingsScreen() {
                     GhostButton("Configurar…", { ctl.ui.dialog = DialogState.SleepTimer }, small = true)
                 }
                 ToggleRow("Cerrar a la bandeja", "Al cerrar la ventana, la música sigue sonando en la bandeja del sistema", s.closeToTray) { v -> ctl.updateSettings { it.copy(closeToTray = v) } }
-                ToggleRow("Modo juego", "Con un juego a pantalla completa, AoiMelody baja su prioridad y sus animaciones para no quitarle recursos", s.gameMode) { v -> ctl.setGameMode(v) }
-                ToggleRow("Notificaciones", "Avisos al cambiar de canción y otras novedades", s.notifications) { v -> ctl.updateSettings { it.copy(notifications = v) } }
+            }
+        }
+
+        // ── Modo Gaming
+        item {
+            Section("Modo Gaming", "ゲーミング", Icons.Rounded.SportsEsports) {
+                SettingRow("Barra para jugar", "Una barra pequeña encima del juego. Pasa el ratón por ella para ver todos los controles y arrástrala a donde quieras.") {
+                    GradientButton("Abrir modo Gaming", { ctl.startGaming() }, icon = Icons.Rounded.SportsEsports, small = true)
+                }
+                ToggleRow("Abrirlo al empezar a jugar", "Aparece cuando un juego u otra app ocupa toda la pantalla y se cierra al terminar", s.gamingAuto) { v -> ctl.updateSettings { it.copy(gamingAuto = v) } }
+                ToggleRow("Atajos dentro del juego", "Ctrl + Alt y: espacio para pausar, ← → para cambiar de canción, ↑ ↓ para el volumen, H para esconder la barra", s.gamingKeys) { v -> ctl.setGamingKeys(v) }
+                SettingRow("Opacidad en reposo", "${(s.gamingOpacity * 100).roundToInt()} %") {
+                    AoiSlider(((s.gamingOpacity - 0.3f) / 0.7f).coerceIn(0f, 1f), Modifier.width(220.dp)) { v -> ctl.updateSettings { it.copy(gamingOpacity = 0.3f + v * 0.7f) } }
+                }
+                ToggleRow("Ceder recursos al juego", "Con un juego a pantalla completa, AoiMelody baja su prioridad y sus animaciones aunque no uses la barra", s.gameMode) { v -> ctl.setGameMode(v) }
+            }
+        }
+
+        // ── Discord
+        item {
+            Section("Discord", "ディスコード", Icons.Rounded.Forum) {
+                val status = when {
+                    !s.discord -> "Tu perfil enseña la canción, el artista y la portada mientras suena"
+                    LocalPlatform.current.discordConnected -> "Conectado. En pausa no se muestra nada"
+                    else -> "Esperando a Discord. Abre la app de escritorio; con la versión web no funciona"
+                }
+                ToggleRow("Mostrar lo que escucho", status, s.discord) { v -> ctl.setDiscord(v) }
+                if (s.discord) ToggleRow("Botones en el perfil", "Enlaces para escuchar la canción y descargar AoiMelody", s.discordButtons) { v -> ctl.setDiscordButtons(v) }
             }
         }
 
@@ -257,13 +302,30 @@ fun SettingsScreen() {
             }
         }
 
+        // ── Soporte
+        item {
+            Section("Ayuda y soporte", "サポート", Icons.Rounded.SupportAgent) {
+                Text(
+                    "Se abre un formulario en GitHub, donde hace falta una cuenta gratuita. El reporte es público: revísalo antes de enviarlo. Solo se adjuntan tu versión de AoiMelody y la de Windows.",
+                    fontSize = 13.sp, color = c.inkMuted,
+                )
+                Spacer(Modifier.height(AoiSpace.s3))
+                SupportTopic.entries.forEach { t ->
+                    SettingRow(t.title, t.hint) { GhostButton("Escribir", { ctl.openSupport(t) }, small = true) }
+                }
+                SettingRow("Reportes anteriores", "Mira si alguien ya lo ha contado y qué se ha respondido") {
+                    GhostButton("Ver reportes", { ctl.openSupport(null) }, small = true)
+                }
+            }
+        }
+
         // ── Datos
         item {
             Section("Datos", "データ", Icons.Rounded.Storage) {
                 SettingRow("Reiniciar estadísticas", "Borra el historial de escucha (tu nivel y logros se conservan)") {
                     GhostButton("Reiniciar…", { ctl.ui.dialog = DialogState.ResetStats }, small = true, danger = true)
                 }
-                Text("AoiMelody 青 · v1.0 · Hecho con Kotlin Multiplatform y Compose", fontSize = 11.sp, color = c.inkMuted)
+                Text("AoiMelody 青 · v$APP_VERSION · Hecho con Kotlin Multiplatform y Compose", fontSize = 11.sp, color = c.inkMuted)
             }
         }
     }

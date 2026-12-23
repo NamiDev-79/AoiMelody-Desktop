@@ -117,6 +117,15 @@ data class Settings(
     val closeToTray: Boolean = false,
     /** Ceder recursos mientras haya un juego u otra app a pantalla completa. */
     val gameMode: Boolean = true,
+    /** Modo Gaming: abrirlo solo al detectar un juego, atajos globales, opacidad en reposo y sitio de la barra. */
+    val gamingAuto: Boolean = false,
+    val gamingKeys: Boolean = true,
+    val gamingOpacity: Float = 0.85f,
+    val gamingX: Int? = null,
+    val gamingY: Int? = null,
+    /** Discord: enseñar en el perfil lo que suena (apagado de serie: es público) y los botones con enlace. */
+    val discord: Boolean = false,
+    val discordButtons: Boolean = true,
     /** Mascota: ocultarla en toda la app. */
     val petHidden: Boolean = false,
     /** «La mascota te extraña cuando no escuchas» (tristeza por ausencia). */

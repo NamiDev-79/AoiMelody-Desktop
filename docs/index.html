@@ -1,76 +1,173 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AoiMelody Desktop</title>
-  <meta name="description" content="Reproductor de música de escritorio limpio, rápido y minimalista." />
-  <link rel="stylesheet" href="styles.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AoiMelody, el reproductor para tu propia música</title>
+  <meta name="description" content="Convierte tu carpeta de música en una biblioteca cuidada: edita portadas, etiquetas y letras, traduce, ecualiza y personaliza. Gratis para Windows.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tu carpeta de música merece algo mejor">
+  <meta property="og:description" content="AoiMelody: portadas, etiquetas, letras traducidas y buen sonido para la música que ya tienes. Para Windows.">
+  <meta property="og:url" content="https://namidev-79.github.io/AoiMelody-Desktop/">
+  <meta property="og:image" content="https://namidev-79.github.io/AoiMelody-Desktop/assets/compartir.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#F3F6FF">
+  <link rel="icon" href="assets/icono.png">
+  <link rel="preload" href="assets/kaisei.woff" as="font" type="font/woff" crossorigin>
+  <script>
+    // Antes de pintar, para que no parpadee el otro modo
+    (function () {
+      var m; try { m = localStorage.getItem('modo'); } catch (e) {}
+      if (!m) m = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+      document.documentElement.dataset.modo = m;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="navbar">
-    <div class="container nav-content">
-      <a href="#" class="logo">AoiMelody<span>.</span></a>
-      <nav class="nav-links">
-        <a href="#caracteristicas">Características</a>
-        <a href="#preview">Vista previa</a>
-        <a href="https://github.com/NamiDev-79/AoiMelody-Desktop" target="_blank" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <header class="barra vidrio">
+    <a class="logo" href="#contenido"><img src="assets/icono.png" alt="" width="36" height="36">AoiMelody</a>
+    <nav aria-label="Secciones">
+      <a href="#biblioteca">Funciones</a>
+      <a href="#estilo">Estilo</a>
+      <a href="#preguntas">Preguntas</a>
+      <a href="#soporte">Soporte</a>
+    </nav>
+    <button class="modo" id="modo" type="button" aria-label="Cambiar a modo oscuro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="luna" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path class="sol" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>
+    </button>
+    <a class="boton chico" data-descarga href="https://github.com/NamiDev-79/AoiMelody-Desktop/releases/latest">Descargar</a>
   </header>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero container">
-      <span class="badge">Desktop App • v0.1</span>
-      <h1>Tu música, sin distracciones.</h1>
-      <p class="subtitle">
-        AoiMelody Desktop es una aplicación de escritorio diseñada para ofrecer una experiencia limpia, rápida y cuidada al detalle.
-      </p>
-      <div class="hero-actions">
-        <a href="https://github.com/NamiDev-79/AoiMelody-Desktop/releases" class="btn btn-primary" target="_blank" rel="noopener">
-          Descargar para Windows
-        </a>
-        <a href="https://github.com/NamiDev-79/AoiMelody-Desktop" class="btn btn-secondary" target="_blank" rel="noopener">
-          Ver código fuente
-        </a>
+  <main id="contenido">
+    <section class="portada ancho">
+      <h1>Tu carpeta de música merece algo mejor</h1>
+      <p class="entrada">AoiMelody es un reproductor para Windows que convierte las canciones que ya tienes en una biblioteca bonita, ordenada y tuya.</p>
+      <a class="boton" data-descarga href="https://github.com/NamiDev-79/AoiMelody-Desktop/releases/latest">Descargar gratis</a>
+      <p class="nota">Sin cuenta y sin anuncios. <span data-version></span></p>
+      <div class="ventana-marco">
+        <div class="agua agua-hero" aria-hidden="true"></div>
+        <div class="ventana vidrio"><img class="solo-claro" src="assets/app-claro.webp" alt="Biblioteca de AoiMelody con doce álbumes y una canción sonando" width="1800" height="1012" loading="lazy"><img class="solo-oscuro" src="assets/app-oscuro.webp" alt="Biblioteca de AoiMelody con doce álbumes y una canción sonando" width="1800" height="1012" loading="lazy"></div>
       </div>
     </section>
 
-    <!-- Vista previa / Captura -->
-    <section id="preview" class="preview container">
-      <div class="preview-frame">
-        <!-- Cuando tengas una captura, reemplaza el div de abajo por:
-        <img src="assets/preview.png" alt="Interfaz de AoiMelody Desktop" />
-        -->
-        <div class="preview-placeholder">
-          <span>Coloca aquí una captura de tu app (assets/preview.png)</span>
+    <section class="ancho seccion dos" id="biblioteca">
+      <div>
+        <h2>De «AUD-0007.m4a» a una canción con nombre</h2>
+        <p>Corrige el título, el artista o el álbum y ponle la portada que quieras: búscala desde la app o usa una imagen tuya.</p>
+        <p>Los cambios se guardan dentro del archivo. Si copias la canción al móvil, van con ella.</p>
+        <div class="cambio">
+          <s>AUD-20190412-WA0007.m4a</s>
+          <div class="cancion vidrio"><img src="assets/portada.webp" alt="" width="64" height="64" loading="lazy"><p><strong>Ciudad azul</strong>Nocturna Avenida</p></div>
+        </div>
+      </div>
+      <figure class="toma"><div class="agua agua-editar" aria-hidden="true"></div><img class="solo-claro" src="assets/editar-claro.webp" alt="Editor de etiquetas con título, artista, álbum, género y año" width="670" height="557" loading="lazy"><img class="solo-oscuro" src="assets/editar-oscuro.webp" alt="Editor de etiquetas con título, artista, álbum, género y año" width="670" height="557" loading="lazy"></figure>
+    </section>
+
+    <section class="seccion letras" id="letras">
+      <div class="agua agua-letras" aria-hidden="true"></div>
+      <div class="ancho">
+        <h2>Entiende lo que llevas años cantando</h2>
+        <p class="bajada">La letra avanza con la canción y se traduce a nueve idiomas. En japonés también te dice cómo se lee.</p>
+        <div class="demo vidrio">
+          <div class="versos" id="versos">
+            <div><p class="jp" lang="ja"><ruby>青<rt>あお</rt></ruby>い<ruby>風<rt>かぜ</rt></ruby>が<ruby>吹<rt>ふ</rt></ruby>く</p><p class="romaji" lang="ja-Latn">Aoi kaze ga fuku</p><p class="traduccion" data-en="A blue wind is blowing" data-pt="Sopra um vento azul">Sopla un viento azul</p></div>
+            <div><p class="jp" lang="ja"><ruby>夜<rt>よる</rt></ruby>が<ruby>明<rt>あ</rt></ruby>けるまで</p><p class="romaji" lang="ja-Latn">Yoru ga akeru made</p><p class="traduccion" data-en="Until the night is over" data-pt="Até a noite acabar">Hasta que amanezca</p></div>
+          </div>
+          <div class="controles" id="controles">
+            <label><input type="checkbox" value="kana" checked> Lectura</label>
+            <label><input type="checkbox" value="romaji" checked> Romaji</label>
+            <label><input type="checkbox" value="traduccion" checked> Traducción</label>
+            <label>Idioma <select id="idioma"><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select></label>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Características -->
-    <section id="caracteristicas" class="features container">
-      <h2>Características principales</h2>
-      <div class="grid">
-        <article class="card">
-          <h3>Diseño minimalista</h3>
-          <p>Interfaz en modo oscuro pensada para enfocarte en tu biblioteca y portadas.</p>
-        </article>
-        <article class="card">
-          <h3>Rendimiento ligero</h3>
-          <p>Construida con Kotlin y Compose Multiplatform para una respuesta fluida.</p>
-        </article>
-        <article class="card">
-          <h3>Código abierto</h3>
-          <p>Proyecto transparente disponible en GitHub para explorar y mejorar.</p>
-        </article>
+    <section class="ancho seccion" id="estilo">
+      <h2>Cuatro capturas de la misma app</h2>
+      <p class="bajada">Cambia el color, el fondo, el menú, el visualizador y hasta la forma del mini reproductor.</p>
+      <div class="galeria">
+        <img src="assets/estilo-1.webp" alt="Álbumes sobre un fondo de acuarela verde oscuro" width="1200" height="675" loading="lazy">
+        <img src="assets/estilo-2.webp" alt="Canción sonando en rosa claro, con un vinilo y el título gigante detrás" width="1200" height="675" loading="lazy">
+        <img src="assets/estilo-3.webp" alt="Canción sonando con la portada difuminada en morado como fondo" width="1200" height="675" loading="lazy">
+        <img src="assets/estilo-4.webp" alt="Álbumes sobre acuarela naranja, con el menú arriba" width="1200" height="675" loading="lazy">
+        <img class="mini" src="assets/mini.webp" alt="Mini reproductor con un visualizador circular alrededor de la portada" width="509" height="194" loading="lazy">
       </div>
+    </section>
+
+    <section class="ancho seccion mas" id="mas">
+      <article>
+        <h2>Suena como a ti te gusta</h2>
+        <p>Ecualizador de diez bandas con ajustes ya preparados. FLAC, ALAC, WAV, MP3, M4A u Opus, sin instalar códecs.</p>
+        <figure class="toma"><img class="solo-claro" src="assets/eq-claro.webp" alt="Ecualizador de diez bandas" width="1020" height="575" loading="lazy"><img class="solo-oscuro" src="assets/eq-oscuro.webp" alt="Ecualizador de diez bandas" width="1020" height="575" loading="lazy"></figure>
+      </article>
+      <article>
+        <h2>Descarga con yt-dlp sin abrir una consola</h2>
+        <p>Pega un enlace, elige el formato y la canción llega a tu biblioteca. La app instala y actualiza <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> por ti.</p>
+        <figure class="toma"><img class="solo-claro" src="assets/descargas-claro.webp" alt="Nueva descarga con un campo para pegar enlaces y la elección de formato" width="792" height="322" loading="lazy"><img class="solo-oscuro" src="assets/descargas-oscuro.webp" alt="Nueva descarga con un campo para pegar enlaces y la elección de formato" width="792" height="322" loading="lazy"></figure>
+        <p class="nota">Descarga solo lo que tengas derecho a guardar.</p>
+      </article>
+      <article class="juego">
+        <div>
+          <h2>Se aparta cuando juegas</h2>
+          <p>El modo Gaming cierra la ventana y deja una barra pequeña que se despliega al pasar el ratón. En nuestra prueba, la memoria en uso bajó de unos 315 MB a unos 80.</p>
+        </div>
+        <figure><div class="agua agua-juego" aria-hidden="true"></div><img src="assets/gaming.webp" alt="Barra del modo Gaming desplegada, con los controles de reproducción" width="420" height="210" loading="lazy"></figure>
+      </article>
+    </section>
+
+    <section class="ancho seccion preguntas" id="preguntas">
+      <h2>Preguntas frecuentes</h2>
+      <div>
+        <details name="faq" id="aviso"><summary>Windows dice que «protegió su PC». ¿Es seguro?</summary><p>El aviso sale porque el instalador no está firmado con un certificado de pago. Pulsa <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. Descárgalo siempre desde esta página o desde <a href="https://github.com/NamiDev-79/AoiMelody-Desktop">GitHub</a>, donde también puedes leer el código.</p></details>
+        <details name="faq"><summary>¿Sube mi música a algún sitio?</summary><p>No. Tus archivos se reproducen desde tu PC. Internet se usa para buscar letras y portadas, traducir, descargar y, si lo activas, mostrar tu canción en Discord. Esos servicios reciben lo justo, como el título y el artista o el texto que hay que traducir.</p></details>
+        <details name="faq"><summary>¿Modifica mis archivos?</summary><p>Solo cuando guardas un cambio de portada o de etiquetas. Reproducir, ordenar o crear playlists no los toca.</p></details>
+        <details name="faq"><summary>¿Funciona sin conexión?</summary><p>Sí. Reproducir, editar y ecualizar no necesitan internet, y la lectura del japonés tampoco. Las letras que ya encontró quedan guardadas.</p></details>
+        <details name="faq"><summary>¿Qué necesito para descargar con yt-dlp?</summary><p>Instalarlo con un botón desde la pantalla Descargas y cargar tu archivo <code>cookies.txt</code>, que se guarda solo en tu equipo.</p></details>
+        <details name="faq"><summary>¿Hay versión para Mac, Linux o móvil?</summary><p>Por ahora solo para Windows de 64 bits.</p></details>
+        <details name="faq"><summary>¿Cómo actualizo sin perder mis datos?</summary><p>Instala la versión nueva encima. Tus playlists, ajustes y estadísticas se guardan aparte y siguen ahí.</p></details>
+        <details name="faq"><summary>¿Qué más trae?</summary><p>Estadísticas de lo que escuchas, logros, tarjetas para compartir canciones, temporizador para dormir, tu canción en el perfil de Discord y una mascota pixel art que puedes ocultar.</p></details>
+      </div>
+    </section>
+
+    <section class="seccion soporte" id="soporte">
+      <div class="agua agua-soporte" aria-hidden="true"></div>
+      <div class="ancho dos">
+        <div>
+          <h2>¿Algo no va bien? Cuéntalo</h2>
+          <p>Elige un motivo y se abre un mensaje ya preparado en GitHub. Necesitas una cuenta gratuita y el mensaje es público, así que no incluyas datos personales.</p>
+          <p>También puedes escribir desde la app, en Ajustes, <strong>Ayuda y soporte</strong>, o <a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues">ver los reportes abiertos</a>.</p>
+        </div>
+        <ul class="motivos vidrio">
+          <li><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues/new?title=%5BProblema%5D%20&amp;body=%2A%2A%C2%BFQu%C3%A9%20quer%C3%ADas%20hacer%20y%20qu%C3%A9%20ha%20pasado%3F%2A%2A%0A%0A%0A%0A---%0AEnviado%20desde%20la%20p%C3%A1gina%20web"><strong>Algo no me funciona</strong>No se abre, no suena o no encuentras cómo hacer algo</a></li>
+          <li><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues/new?title=%5BError%5D%20&amp;body=%2A%2A%C2%BFQu%C3%A9%20pasos%20hay%20que%20seguir%20para%20que%20ocurra%3F%2A%2A%0A%0A%0A%0A---%0AEnviado%20desde%20la%20p%C3%A1gina%20web"><strong>He encontrado un error</strong>La app se comporta como no debería</a></li>
+          <li><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues/new?title=%5BRecomendaci%C3%B3n%5D%20&amp;body=%2A%2A%C2%BFQu%C3%A9%20te%20gustar%C3%ADa%20poder%20hacer%3F%2A%2A%0A%0A%0A%0A---%0AEnviado%20desde%20la%20p%C3%A1gina%20web"><strong>Tengo una recomendación</strong>Una función nueva o algo que mejorar</a></li>
+          <li><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues/new?title=%5BReclamo%5D%20&amp;body=%2A%2A%C2%BFQu%C3%A9%20ha%20pasado%20y%20qu%C3%A9%20esperas%20que%20hagamos%3F%2A%2A%0A%0A%0A%0A---%0AEnviado%20desde%20la%20p%C3%A1gina%20web"><strong>Quiero hacer un reclamo</strong>Algo te ha molestado y quieres una respuesta</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="ancho cierre">
+      <h2>Tu música ya la tienes. Dale su sitio.</h2>
+      <a class="boton" data-descarga href="https://github.com/NamiDev-79/AoiMelody-Desktop/releases/latest">Descargar gratis</a>
+      <p class="nota">Windows de 64 bits. <span data-version></span> <a href="#aviso">¿Te sale un aviso al instalar?</a></p>
     </section>
   </main>
 
-  <footer class="footer container">
-    <p>Hecho por <a href="https://github.com/NamiDev-79" target="_blank" rel="noopener">NamiDev-79</a> • AoiMelody Desktop</p>
+  <footer class="pie">
+    <div class="ancho">
+      <div>
+        <a class="logo" href="#contenido"><img src="assets/icono.png" alt="" width="36" height="36">AoiMelody</a>
+        <p>Un reproductor para la música que es tuya. Hecho por <a href="https://github.com/NamiDev-79">NamiDev-79</a>.</p>
+      </div>
+      <nav aria-label="La app"><h3>La app</h3><a href="#biblioteca">Biblioteca</a><a href="#letras">Letras</a><a href="#estilo">Estilo</a><a href="#mas">Sonido y descargas</a></nav>
+      <nav aria-label="Ayuda"><h3>Ayuda</h3><a href="#preguntas">Preguntas frecuentes</a><a href="#soporte">Soporte</a><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/issues">Reportes abiertos</a></nav>
+      <nav aria-label="Proyecto"><h3>Proyecto</h3><a href="https://github.com/NamiDev-79/AoiMelody-Desktop">Código en GitHub</a><a href="https://github.com/NamiDev-79/AoiMelody-Desktop/releases">Todas las versiones</a></nav>
+    </div>
   </footer>
 </body>
 </html>

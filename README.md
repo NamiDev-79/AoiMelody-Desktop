@@ -20,7 +20,10 @@
 - Biblioteca por canciones, álbumes, artistas, géneros y carpetas, con playlists, favoritas y valoraciones.
 - Reproduce MP3, FLAC, OGG, WAV, M4A/AAC, ALAC, Opus, WMA, APE, WavPack y más. No hay que instalar códecs.
 - Ecualizador de 10 bandas con preajustes, velocidad de reproducción y temporizador de apagado.
-- Teclas multimedia de Windows y modo juego.
+- Teclas multimedia de Windows.
+- Modo Gaming: una barra pequeña encima del juego, con todos los controles al pasar el ratón y atajos globales. En juegos a pantalla completa exclusiva la barra no se ve, pero los atajos funcionan.
+- Discord: enseña en tu perfil la canción que suena, con portada, progreso y enlaces. Viene desactivado; se activa en Ajustes y necesita Discord de escritorio.
+- Ayuda y soporte: desde Ajustes puedes contar un problema, un error, una recomendación o un reclamo en [GitHub](https://github.com/NamiDev-79/AoiMelody-Desktop/issues).
 - Descargas con [yt-dlp](https://github.com/yt-dlp/yt-dlp), que se instala desde la propia app.
 
 **Letras**
@@ -65,10 +68,20 @@ Requiere Windows de 64 bits. La búsqueda de portadas usa Microsoft Edge WebView
 | `Ctrl` + `L` / `Q` | Letras / cola |
 | `Ctrl` + `E` | Ecualizador |
 | `Ctrl` + `M` | Mini reproductor |
+| `Ctrl` + `G` | Modo Gaming |
 | `Ctrl` + `F` | Buscar |
 | `Ctrl` + `O` | Añadir archivos |
 | `Ctrl` + `Mayús` + `N` | Nueva playlist |
 | `F11` | Pantalla «Reproduciendo» |
+
+En el modo Gaming, también con el juego delante:
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl` + `Alt` + `Espacio` | Reproducir o pausar |
+| `Ctrl` + `Alt` + `←` / `→` | Canción anterior o siguiente |
+| `Ctrl` + `Alt` + `↑` / `↓` | Subir o bajar el volumen |
+| `Ctrl` + `Alt` + `H` | Mostrar u ocultar la barra |
 
 ## Mascotas y accesorios propios
 

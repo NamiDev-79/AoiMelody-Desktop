@@ -1,6 +1,7 @@
 package com.aoimelody
 
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import com.aoimelody.ui.theme.AoiLook
 import com.aoimelody.ui.components.LocalUiActive
@@ -66,6 +67,9 @@ private val tagLogger: Logger = Logger.getLogger("org.jaudiotagger")
 /** Espera antes de soltar la ventana principal oculta: volver enseguida es instantáneo. */
 private const val MAIN_RELEASE_MS = 10_000L
 
+/** En el modo Gaming se suelta casi al momento: la memoria es para el juego. */
+private const val GAMING_RELEASE_MS = 1_500L
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     // La red de Java abre un socket Unix en la carpeta temporal, y con algunas (acentos, carpetas virtualizadas) falla
@@ -92,13 +96,17 @@ fun main(args: Array<String>) {
             exitApplication()
         }
 
+        // Compose cierra la app cuando no le quedan ventanas ni tareas: en la bandeja o con la barra escondida
+        // no hay ninguna, y esta espera la mantiene viva hasta que se pide salir
+        LaunchedEffect(Unit) { awaitCancellation() }
         LaunchedEffect(Unit) { QuitSignal.listen(platform.dataDir) { SwingUtilities.invokeLater { quit() } } }
 
         val trayState = remember { AoiTrayState() }
         LaunchedEffect(Unit) {
             // Aviso del sistema solo si la app no está a la vista (bandeja o mini reproductor).
             ctl.systemNotifier = { title, message ->
-                if (ctl.miniMode || trayHidden) trayState.notify(title, message)
+                // Jugando, sin avisos del sistema
+                if (ctl.gaming) Unit else if (ctl.miniMode || trayHidden) trayState.notify(title, message)
             }
         }
 
@@ -114,6 +122,7 @@ fun main(args: Array<String>) {
             trayMenuAt = null
             trayHidden = false
             ctl.miniMode = false
+            ctl.stopGaming()
             state.isMinimized = false
             raise++
         }
@@ -128,18 +137,19 @@ fun main(args: Array<String>) {
                 TrayMenu(
                     ctl,
                     onShow = { showMain() },
-                    onMini = { trayMenuAt = null; trayHidden = false; ctl.miniMode = true; ctl.noteMiniUsed() },
+                    onMini = { trayMenuAt = null; trayHidden = false; ctl.stopGaming(); ctl.miniMode = true; ctl.noteMiniUsed() },
+                    onGaming = { trayMenuAt = null; ctl.startGaming() },
                     onQuit = { trayMenuAt = null; quit() },
                 )
             }
         }
 
         // El reloj de la mascota se detiene con la ventana minimizada u oculta
-        LaunchedEffect(state.isMinimized, trayHidden, ctl.miniMode) {
-            ctl.pet.paused = trayHidden || (!ctl.miniMode && state.isMinimized)
+        LaunchedEffect(state.isMinimized, trayHidden, ctl.miniMode, ctl.gaming) {
+            ctl.pet.paused = ctl.gaming || trayHidden || (!ctl.miniMode && state.isMinimized)
         }
         // Sin la ventana a la vista no se anima nada, y se devuelve la memoria que se puede recrear
-        val mainActive = remember { { !ctl.miniMode && !trayHidden && !state.isMinimized && !ctl.coveredByFullscreen } }
+        val mainActive = remember { { !ctl.miniMode && !ctl.gaming && !trayHidden && !state.isMinimized && !ctl.coveredByFullscreen } }
         val visibleNow = mainActive()
         LaunchedEffect(visibleNow) {
             if (visibleNow) return@LaunchedEffect
@@ -153,20 +163,22 @@ fun main(args: Array<String>) {
         }
         // Oculta un rato (mini o bandeja), la ventana principal se cierra del todo para soltar la memoria
         // gráfica; al volver se crea otra vez en el mismo sitio y con el mismo desplazamiento de las listas.
-        val mainHidden = ctl.miniMode || trayHidden
+        val mainHidden = ctl.miniMode || ctl.gaming || trayHidden
         var mainReleased by remember { mutableStateOf(false) }
         LaunchedEffect(mainHidden) {
             if (!mainHidden) { mainReleased = false; return@LaunchedEffect }
-            delay(MAIN_RELEASE_MS)
+            delay(if (ctl.gaming) GAMING_RELEASE_MS else MAIN_RELEASE_MS)
             mainReleased = true
             delay(1500)
             withContext(Dispatchers.Default) { platform.trimMemory() }
         }
+        // Al salir del modo Gaming la ventana vuelve minimizada, para no taparle el juego a nadie
+        LaunchedEffect(ctl.gaming) { if (ctl.gaming) state.isMinimized = true }
         val mainState = rememberSaveableStateHolder()
         if (!mainHidden || !mainReleased) Window(
             onCloseRequest = { if (ctl.settings.closeToTray) trayHidden = true else quit() },
             state = state,
-            visible = !ctl.miniMode && !trayHidden,
+            visible = !ctl.miniMode && !ctl.gaming && !trayHidden,
             title = "AoiMelody 青",
             undecorated = true,
             onKeyEvent = { ctl.handleKey(it) },
@@ -268,8 +280,11 @@ fun main(args: Array<String>) {
             }
         }
 
+        // ───────────── Modo Gaming ─────────────
+        if (ctl.gaming && !ctl.gamingBarHidden) GamingWindow(ctl, onOpen = { showMain() })
+
         // ───────────── Mini reproductor ─────────────
-        if (ctl.miniMode && !trayHidden) {
+        if (ctl.miniMode && !trayHidden && !ctl.gaming) {
             val miniStyle = ctl.settings.miniPlayerStyle
             val miniState = rememberWindowState(size = MiniStyles.size(miniStyle, ctl.petVisible), position = WindowPosition(Alignment.BottomEnd))
             LaunchedEffect(ctl.petVisible, miniStyle) {

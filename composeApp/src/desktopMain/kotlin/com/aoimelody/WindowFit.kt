@@ -39,3 +39,17 @@ fun workArea(gc: GraphicsConfiguration? = null): Rectangle {
     val i = Toolkit.getDefaultToolkit().getScreenInsets(g)
     return Rectangle(b.x + i.left, b.y + i.top, b.width - i.left - i.right, b.height - i.top - i.bottom)
 }
+
+/**
+ * Sitio de la barra del modo Gaming con tamaño [w]×[h] sabiendo dónde está en reposo ([bar]): crece hacia el
+ * centro de la pantalla, sin moverse de la esquina que tiene más cerca.
+ */
+fun gamingPlace(bar: Rectangle, w: Int, h: Int, screen: Rectangle): Rectangle = keepInside(resizeFromCorner(bar, w, h, screen), screen)
+
+/** Lo contrario: dónde queda la barra en reposo si la ventana, abierta, se arrastró hasta [window]. */
+fun gamingBarAt(window: Rectangle, w: Int, h: Int, screen: Rectangle): Rectangle = keepInside(resizeFromCorner(window, w, h, screen), screen)
+
+private fun resizeFromCorner(r: Rectangle, w: Int, h: Int, screen: Rectangle) = Rectangle(
+    if (r.centerX > screen.centerX) r.x + r.width - w else r.x,
+    if (r.centerY > screen.centerY) r.y + r.height - h else r.y, w, h,
+)

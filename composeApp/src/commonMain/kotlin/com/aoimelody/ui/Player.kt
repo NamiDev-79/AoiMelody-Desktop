@@ -1,5 +1,6 @@
 package com.aoimelody.ui
 
+import androidx.compose.material.icons.rounded.SportsEsports
 import com.aoimelody.ui.components.rememberUiPosition
 import com.aoimelody.ui.components.MarqueeText
 import com.aoimelody.ui.theme.AoiLook
@@ -159,7 +160,7 @@ fun TransportControls(big: Boolean = false) {
     }
 }
 
-private val playbackRates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+internal val playbackRates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 @Composable
 fun PlaybackSpeedControl() {
@@ -196,7 +197,7 @@ fun PlaybackSpeedControl() {
     }
 }
 
-private fun playbackRateLabel(rate: Float): String =
+internal fun playbackRateLabel(rate: Float): String =
     if (rate % 1f == 0f) "${rate.toInt()}.0×" else "${rate}×"
 
 @Composable
@@ -306,6 +307,7 @@ fun PlayerBar() {
                 AoiSlider(if (ctl.muted) 0f else vol, Modifier.width(72.dp)) { ctl.setVolume(it) }
                 Spacer(Modifier.width(AoiSpace.s1))
                 IconBtn(Icons.Rounded.PictureInPictureAlt, { ctl.miniMode = true; ctl.noteMiniUsed() }, size = 36.dp, iconSize = 20.dp, description = "Mini reproductor (Ctrl+M)")
+                if (!AoiLook.narrow) IconBtn(Icons.Rounded.SportsEsports, { ctl.startGaming() }, size = 36.dp, iconSize = 20.dp, description = "Modo Gaming (Ctrl+G)")
                 IconBtn(Icons.Rounded.OpenInFull, { ctl.ui.nowPlayingOpen = true }, size = 36.dp, iconSize = 20.dp, description = "Pantalla completa (F11)")
             }
         }

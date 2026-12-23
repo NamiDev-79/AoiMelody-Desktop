@@ -301,7 +301,7 @@ private fun DressTab(selected: String?, onSelect: (String?) -> Unit) {
                 } else if (ctl.toggleAccessory(d)) {
                     onSelect(d.id)
                 } else {
-                    ctl.toast("✦", "Ya lleva $ACCESSORY_MAX_EQUIPPED accesorios", "Quita alguno para ponerle otro.", 2)
+                    ctl.toastError("✦", "Ya lleva $ACCESSORY_MAX_EQUIPPED accesorios", "Quita alguno para ponerle otro.", 2)
                 }
             }
         }

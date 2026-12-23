@@ -41,7 +41,7 @@ interface AudioListener {
     fun onError(message: String)
 }
 
-enum class MediaCommand { PLAY, PAUSE, TOGGLE, STOP, NEXT, PREVIOUS }
+enum class MediaCommand { PLAY, PAUSE, TOGGLE, STOP, NEXT, PREVIOUS, VOLUME_UP, VOLUME_DOWN, GAMING_BAR }
 
 /** Servicios que dependen del sistema operativo (archivos, diálogos, audio, imágenes). */
 interface PlatformServices {
@@ -108,6 +108,9 @@ interface PlatformServices {
     fun readClipboardText(): String? = null
     /** Enlace directo para escuchar [track]; null si no se encuentra con seguridad. */
     suspend fun songLink(track: Track): ShareLink? = null
+    /** Sistema operativo, para los reportes («Windows 11»). */
+    val systemName: String get() = ""
+    fun openLink(url: String): Unit = error("Abrir enlaces no está disponible en esta plataforma")
     fun copyText(text: String): Unit = error("Copiar no está disponible en esta plataforma")
     /** Copia una imagen PNG al portapapeles. */
     fun copyImage(png: ByteArray): Unit = error("Copiar imágenes no está disponible en esta plataforma")
@@ -151,8 +154,13 @@ interface PlatformServices {
     fun startMediaBridge(onFullscreenApp: (Int) -> Unit = {}, onCommand: (MediaCommand) -> Unit) {}
     fun updateMediaSession(playing: Boolean, track: Track?) {}
     fun stopMediaBridge() {}
+    /** Muestra [presence] en el perfil de Discord; null no muestra nada. Con [on] en false se desconecta. */
+    fun setDiscord(on: Boolean, presence: DiscordPresence?) {}
+    val discordConnected: Boolean get() = false
     /** Baja la prioridad de la app frente al resto (se está jugando) o la devuelve a la normal. */
     fun setLowPriority(low: Boolean) {}
+    /** Atajos del modo Gaming (Ctrl+Alt+…): funcionan con el juego delante. */
+    fun setGamingKeys(on: Boolean) {}
 }
 
 /** Controles de ventana personalizados (barra de título propia). */

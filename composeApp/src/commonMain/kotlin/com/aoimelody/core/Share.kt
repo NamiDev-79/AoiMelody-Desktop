@@ -4,13 +4,15 @@ import com.aoimelody.model.Track
 import kotlin.math.abs
 
 /** Enlace para escuchar la canción. [exact] = lleva a la canción misma; si no, a una búsqueda. */
-data class ShareLink(val url: String, val exact: Boolean) {
+data class ShareLink(val url: String, val exact: Boolean, private val art: String? = null) {
+    /** Portada pública en internet; null si no se conoce. */
+    val cover: String? get() = art ?: url.takeIf { it.startsWith("https://youtu.be/") }?.let { "https://i.ytimg.com/vi/${it.substringAfterLast('/')}/mqdefault.jpg" }
     /** Lo que se lee en la tarjeta: la dirección si es corta y se puede teclear. */
     val label: String get() = if (exact && url.length <= 48) url.substringAfter("://").removePrefix("www.") else if (exact) "Escanea para escucharla" else "Búscala en YouTube"
 }
 
 /** Canción de un catálogo público, candidata a ser la que se comparte. */
-data class CatalogSong(val id: Long, val title: String, val artist: String, val durationMs: Long)
+data class CatalogSong(val id: Long, val title: String, val artist: String, val durationMs: Long, val art: String? = null)
 
 object Share {
     private val noise = Regex(
@@ -58,7 +60,7 @@ object Share {
     }
 
     /** Página que abre la canción en Spotify, Apple Music, YouTube y demás, a elección de quien la recibe. */
-    fun fromCatalog(s: CatalogSong): ShareLink = ShareLink("https://song.link/i/${s.id}", true)
+    fun fromCatalog(s: CatalogSong): ShareLink = ShareLink("https://song.link/i/${s.id}", true, s.art)
 
     /** Mensaje para pegar en un chat. No incluye rutas ni datos del equipo. */
     fun text(t: Track, link: ShareLink): String =

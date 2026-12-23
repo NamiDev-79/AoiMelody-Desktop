@@ -40,6 +40,9 @@ import kotlinx.serialization.json.Json
 
 data class Toast(val id: Long, val emoji: String, val title: String, val message: String, val accent: Int = 0, val art: String? = null)
 
+/** Espera sin juego a la vista antes de cerrar el modo Gaming que se abrió solo. */
+private const val GAMING_END_MS = 8_000L
+
 class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
     val audio: AudioEngine get() = platform.audio
@@ -131,7 +134,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 scope.launch {
                     isPlaying = false
                     syncMediaSession()
-                    toast("⚠️", "No se pudo reproducir", message, 2)
+                    toastError("⚠️", "No se pudo reproducir", message, 2)
                 }
             }
         }
@@ -591,6 +594,49 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
 
     private fun syncMediaSession() {
         platform.updateMediaSession(isPlaying, current)
+        syncDiscord()
+    }
+
+    private var discordTrack: Track? = null
+    private var discordLink: ShareLink? = null
+    private var discordJob: Job? = null
+
+    /** Publica en Discord la canción que suena; en pausa no se muestra nada. */
+    private fun syncDiscord() {
+        val t = current
+        if (!settings.discord || t == null || !isPlaying) {
+            // La búsqueda a medias se cancela y se repite al volver a sonar
+            if (discordJob?.isActive == true) { discordJob?.cancel(); discordTrack = null }
+            platform.setDiscord(settings.discord, null)
+            return
+        }
+        if (t != discordTrack) {
+            discordTrack = t
+            discordLink = null
+            discordJob?.cancel()
+            discordJob = scope.launch {
+                delay(800) // saltando canciones no se busca cada una
+                discordLink = runCatching { platform.songLink(t) }.getOrNull() ?: return@launch
+                if (!isActive) return@launch
+                publishDiscord(t)
+            }
+        }
+        publishDiscord(t)
+    }
+
+    private fun publishDiscord(t: Track) {
+        if (!settings.discord || !isPlaying || current != t) return
+        platform.setDiscord(true, Discord.presence(t, positionMs, durationMs, settings.playbackRate, nowMs(), discordLink, settings.discordButtons))
+    }
+
+    fun setDiscord(on: Boolean) {
+        updateSettings { it.copy(discord = on) }
+        syncDiscord()
+    }
+
+    fun setDiscordButtons(on: Boolean) {
+        updateSettings { it.copy(discordButtons = on) }
+        syncDiscord()
     }
 
     private var lastMediaCmdAt = 0L
@@ -599,12 +645,54 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     var coveredByFullscreen by mutableStateOf(false); private set
 
     private fun applyFullscreenApp(state: Int) {
-        val gaming = settings.gameMode && state > 0
+        val playing = settings.gameMode && state > 0
         fullscreenApp = state
-        com.aoimelody.ui.theme.AoiLook.lowPower = gaming
-        coveredByFullscreen = gaming && state == 2
-        platform.setLowPriority(gaming)
+        com.aoimelody.ui.theme.AoiLook.lowPower = playing || gaming
+        coveredByFullscreen = settings.gameMode && state == 2
+        platform.setLowPriority(playing || gaming)
+        if (state > 0) {
+            gamingEnd?.cancel()
+            gamingEnd = null
+            if (settings.gamingAuto && !gaming && !gamingDismissed && current != null) startGaming(auto = true)
+        } else {
+            gamingDismissed = false
+            // Con margen: salir un momento del juego (Alt+Tab, una carga) no lo cierra
+            if (gaming && gamingAuto && gamingEnd == null) gamingEnd = scope.launch { delay(GAMING_END_MS); stopGaming() }
+        }
     }
+
+    /** Modo Gaming: en vez de la ventana principal, una barra mínima encima del juego. */
+    var gaming by mutableStateOf(false); private set
+    /** La barra se escondió con el atajo; la música y los atajos siguen. */
+    var gamingBarHidden by mutableStateOf(false); private set
+    private var gamingAuto = false
+    /** Se salió a mano con el juego delante: no se vuelve a abrir solo hasta la próxima vez. */
+    private var gamingDismissed = false
+    private var gamingEnd: Job? = null
+
+    fun startGaming(auto: Boolean = false) {
+        if (gaming) return
+        gamingAuto = auto
+        gamingBarHidden = false
+        miniMode = false
+        gaming = true
+        platform.setGamingKeys(settings.gamingKeys)
+        applyFullscreenApp(fullscreenApp)
+    }
+
+    fun stopGaming() {
+        if (!gaming) return
+        gaming = false
+        gamingDismissed = fullscreenApp > 0
+        platform.setGamingKeys(false)
+        applyFullscreenApp(fullscreenApp)
+    }
+
+    fun setGamingKeys(on: Boolean) {
+        updateSettings { it.copy(gamingKeys = on) }
+        if (gaming) platform.setGamingKeys(on)
+    }
+
     private var fullscreenApp = 0
 
     fun setGameMode(on: Boolean) {
@@ -613,6 +701,13 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     }
 
     fun handleMediaCommand(cmd: MediaCommand) {
+        // Mantener pulsado el atajo del volumen lo sigue moviendo
+        when (cmd) {
+            MediaCommand.VOLUME_UP -> { setVolume(settings.volume + 0.05f); return }
+            MediaCommand.VOLUME_DOWN -> { setVolume(settings.volume - 0.05f); return }
+            MediaCommand.GAMING_BAR -> { if (gaming) gamingBarHidden = !gamingBarHidden; return }
+            else -> {}
+        }
         val now = nowMs()
         if (now - lastMediaCmdAt < 250) return
         lastMediaCmdAt = now
@@ -623,6 +718,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             MediaCommand.STOP -> stop()
             MediaCommand.NEXT -> next()
             MediaCommand.PREVIOUS -> previous()
+            else -> {}
         }
     }
 
@@ -642,6 +738,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         val target = ms.coerceIn(0, (durationMs - 500).coerceAtLeast(0))
         audio.seekTo(target)
         positionMs = target
+        syncDiscord()
     }
 
     fun seekBy(deltaMs: Long) { if (current != null) seek(positionMs + deltaMs) }
@@ -651,6 +748,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         if (settings.playbackRate == playbackRate) return
         audio.setPlaybackRate(playbackRate)
         updateSettings { it.copy(playbackRate = playbackRate) }
+        syncDiscord()
     }
 
     fun setVolume(v: Float) {
@@ -814,7 +912,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 val path = if (isUrl) withContext(Dispatchers.IO) { platform.downloadArtwork(artworkSource) } else artworkSource
                 persistTrackEdits(track, track.copy(artPath = path), "Portada actualizada", "No se pudo cambiar la portada")
             } catch (e: Exception) {
-                toast("", "No se pudo cambiar la portada", e.message ?: "Comprueba que la imagen y el archivo sean compatibles", 2)
+                toastError("", "No se pudo cambiar la portada", e.message ?: "Comprueba que la imagen y el archivo sean compatibles", 2)
             }
         }
     }
@@ -852,7 +950,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 isPlaying = wasPlaying
             }
             val detail = e.suppressed.firstOrNull()?.message
-            toast("", errorTitle, detail ?: e.message ?: "Comprueba que el archivo sea compatible", 2)
+            toastError("", errorTitle, detail ?: e.message ?: "Comprueba que el archivo sea compatible", 2)
         }
     }
 
@@ -867,13 +965,13 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                 },
                 onError = { message ->
                     scope.launch {
-                        toast("", "No se pudo iniciar WebView2", message, 2)
+                        toastError("", "No se pudo iniciar WebView2", message, 2)
                     }
                 },
             )
             ui.dialog = DialogState.PasteArtworkUrl(trackId, source)
         } catch (e: Exception) {
-            toast("", "No se pudo abrir la búsqueda de imágenes", e.message ?: "Comprueba la conexión o vuelve a intentarlo", 2)
+            toastError("", "No se pudo abrir la búsqueda de imágenes", e.message ?: "Comprueba la conexión o vuelve a intentarlo", 2)
         }
     }
 
@@ -920,8 +1018,17 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
                     audio.load(track.path, oldPosition, wasPlaying)
                     isPlaying = wasPlaying
                 }
-                toast("", "No se pudo eliminar la canción", e.message ?: "Comprueba que el archivo no esté en uso", 2)
+                toastError("", "No se pudo eliminar la canción", e.message ?: "Comprueba que el archivo no esté en uso", 2)
             }
+        }
+    }
+
+    /** Abre en el navegador un reporte preparado; el usuario lo revisa y lo publica. */
+    fun openSupport(topic: SupportTopic?) {
+        val url = if (topic == null) Support.ISSUES else Support.url(topic, platform.systemName)
+        runCatching { platform.openLink(url) }.onFailure {
+            runCatching { platform.copyText(url) }
+            toastError("", "No se pudo abrir el navegador", "El enlace está copiado: pégalo en tu navegador")
         }
     }
 
@@ -947,7 +1054,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast("", "No se pudo compartir la canción", e.message ?: "Inténtalo de nuevo", 2)
+                toastError("", "No se pudo compartir la canción", e.message ?: "Inténtalo de nuevo", 2)
             }
         }
     }
@@ -958,7 +1065,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         try {
             platform.searchYouTube(track)
         } catch (e: Exception) {
-            toast("", "No se pudo abrir YouTube", e.message ?: "Comprueba la conexión o el navegador", 2)
+            toastError("", "No se pudo abrir YouTube", e.message ?: "Comprueba la conexión o el navegador", 2)
         }
     }
 
@@ -1274,7 +1381,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         val t = current ?: return
         scope.launch {
             runCatching { platform.saveUserLyrics(t, text, provider) }
-                .onFailure { toast("", "No se pudo guardar la letra", it.message ?: ""); return@launch }
+                .onFailure { toastError("", "No se pudo guardar la letra", it.message ?: ""); return@launch }
             if (current?.id == t.id) showLyrics(LyricsDoc(text, LyricsSource.USER, provider))
         }
     }
@@ -1338,7 +1445,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
         val path = platform.pickLyricsFile() ?: return
         scope.launch {
             val text = platform.readTextFile(path)
-            if (text.isNullOrBlank()) { toast("", "No se pudo leer la letra", "El archivo está vacío o no es de texto."); return@launch }
+            if (text.isNullOrBlank()) { toastError("", "No se pudo leer la letra", "El archivo está vacío o no es de texto."); return@launch }
             saveLyrics(text)
             toast("", "Letra cargada", path.substringAfterLast('\\').substringAfterLast('/'))
         }
@@ -1469,7 +1576,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             val r = platform.downloader.installTool { ytdlpProgress = it }
             ytdlpBusy = false
             r.onSuccess { refreshDownloader(); toast("⬇️", "yt-dlp instalado", "Versión $it") }
-                .onFailure { toast("⚠️", "No se pudo instalar yt-dlp", it.message ?: "", 2) }
+                .onFailure { toastError("⚠️", "No se pudo instalar yt-dlp", it.message ?: "", 2) }
         }
     }
 
@@ -1480,14 +1587,14 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             val r = platform.downloader.updateTool()
             ytdlpBusy = false
             r.onSuccess { ytdlpVersion = it; toast("🔄", "yt-dlp al día", "Versión $it") }
-                .onFailure { toast("⚠️", "No se pudo actualizar yt-dlp", it.message ?: "", 2) }
+                .onFailure { toastError("⚠️", "No se pudo actualizar yt-dlp", it.message ?: "", 2) }
         }
     }
 
     fun importCookies() {
         when (platform.downloader.importCookies()) {
             true -> { hasCookies = true; toast("🔐", "Cookies cargadas", "Ya puedes descargar") }
-            false -> toast("⚠️", "Archivo no válido", "No parece un cookies.txt en formato Netscape", 2)
+            false -> toastError("⚠️", "Archivo no válido", "No parece un cookies.txt en formato Netscape", 2)
             null -> Unit
         }
     }
@@ -1608,7 +1715,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
 
     private fun failDownload(id: String, message: String) {
         patchDownload(id, persist = true) { it.copy(status = DownloadStatus.ERROR, error = message, speed = "", eta = "", finishedAt = nowMs()) }
-        toast("⚠️", "Falló la descarga", message, 2)
+        toastError("⚠️", "Falló la descarga", message, 2)
         systemNotifier?.invoke("Falló la descarga", message)
     }
 
@@ -1639,7 +1746,18 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
     // ───────────────────────── Toasts ─────────────────────────
 
     fun toast(emoji: String, title: String, message: String, accent: Int = 0, art: String? = null) {
-        if (!settings.notifications && accent == 0) return
+        if (settings.notifications) showToast(emoji, title, message, accent, art)
+    }
+
+    /** Algo que pidió el usuario no se pudo hacer: se avisa aunque las notificaciones estén apagadas. */
+    fun toastError(emoji: String, title: String, message: String, accent: Int = 2) = showToast(emoji, title, message, accent, null)
+
+    fun setNotifications(on: Boolean) {
+        updateSettings { it.copy(notifications = on) }
+        if (!on) toasts.clear()
+    }
+
+    private fun showToast(emoji: String, title: String, message: String, accent: Int, art: String?) {
         val t = Toast(++toastSeq, emoji, title, message, accent, art)
         toasts.add(t)
         while (toasts.size > 4) toasts.removeAt(0)
@@ -1670,6 +1788,7 @@ class AppController(val platform: PlatformServices, val scope: CoroutineScope) {
             ctrl && e.key == Key.Q -> { if (ui.nowPlayingOpen) ui.toggleNowPanel(RightPanel.Queue) else ui.togglePanel(RightPanel.Queue); return true }
             ctrl && e.key == Key.E -> { ui.eqOpen = !ui.eqOpen; return true }
             ctrl && e.key == Key.M -> { miniMode = !miniMode; if (miniMode) noteMiniUsed(); return true }
+            ctrl && e.key == Key.G -> { startGaming(); return true }
             ctrl && e.key == Key.D -> { current?.let { toggleFavorite(it.id) }; return true }
             ctrl && e.isShiftPressed && e.key == Key.N -> { ui.dialog = DialogState.NewPlaylist(); return true }
             ctrl && e.key == Key.O -> { addFilesDialog(); return true }

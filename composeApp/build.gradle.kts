@@ -70,7 +70,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "AoiMelody"
-            packageVersion = "1.2.1"
+            packageVersion = "1.3.0"
             description = "AoiMelody - reproductor de musica local con estetica J-pop"
             vendor = "AoiMelody"
             modules(

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import com.aoimelody.audio.JavaSoundEngine
 import com.aoimelody.core.CatalogSong
+import com.aoimelody.core.DiscordPresence
 import com.aoimelody.core.Share
 import com.aoimelody.core.ShareLink
 import com.aoimelody.core.AoiFonts
@@ -197,6 +198,7 @@ class DesktopPlatform : PlatformServices {
         sendToBridge("TRIM")
     }
 
+    override fun setGamingKeys(on: Boolean) = sendToBridge(if (on) "KEYS:1" else "KEYS:0")
     override fun setLowPriority(low: Boolean) = sendToBridge(if (low) "LOW:1" else "LOW:0")
 
     override fun freezeImage(img: ImageBitmap): ImageBitmap = img.also { it.asSkiaBitmap().setImmutable() }
@@ -746,7 +748,7 @@ class DesktopPlatform : PlatformServices {
                 val found = Json.parseToJsonElement(body).jsonObject["results"]!!.jsonArray.mapNotNull { r ->
                     val o = r.jsonObject
                     fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull
-                    CatalogSong(s("trackId")?.toLongOrNull() ?: return@mapNotNull null, s("trackName") ?: "", s("artistName") ?: "", s("trackTimeMillis")?.toLongOrNull() ?: 0)
+                    CatalogSong(s("trackId")?.toLongOrNull() ?: return@mapNotNull null, s("trackName") ?: "", s("artistName") ?: "", s("trackTimeMillis")?.toLongOrNull() ?: 0, s("artworkUrl100")?.replace("100x100", "512x512"))
                 }
                 Share.match(track, found)
             }.getOrNull()
@@ -795,6 +797,10 @@ class DesktopPlatform : PlatformServices {
         val m = com.google.zxing.qrcode.encoder.Encoder.encode(text, com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L).matrix
         List(m.height) { y -> BooleanArray(m.width) { x -> m.get(x, y).toInt() == 1 } }
     }.getOrNull()
+
+    override val systemName: String get() = System.getProperty("os.name")
+
+    override fun openLink(url: String) = Desktop.getDesktop().browse(URI.create(url))
 
     override fun searchYouTube(track: Track) {
         val query = URLEncoder.encode("${track.title} ${track.artistName}", Charsets.UTF_8)
@@ -891,6 +897,9 @@ class DesktopPlatform : PlatformServices {
                                 "stop" -> MediaCommand.STOP
                                 "next" -> MediaCommand.NEXT
                                 "previous" -> MediaCommand.PREVIOUS
+                                "volume+" -> MediaCommand.VOLUME_UP
+                                "volume-" -> MediaCommand.VOLUME_DOWN
+                                "bar" -> MediaCommand.GAMING_BAR
                                 else -> null
                             }
                             if (cmd != null) onCommand(cmd)
@@ -925,8 +934,13 @@ class DesktopPlatform : PlatformServices {
         }
     }
 
+    private val discord = DiscordLink()
+    override fun setDiscord(on: Boolean, presence: DiscordPresence?) = discord.set(on, presence)
+    override val discordConnected: Boolean get() = discord.connected
+
     @Synchronized
     override fun stopMediaBridge() {
+        discord.set(false, null)
         runCatching {
             mediaWriter?.apply {
                 write("QUIT")

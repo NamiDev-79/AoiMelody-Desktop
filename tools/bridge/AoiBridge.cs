@@ -1,7 +1,7 @@
 // Puente nativo de AoiMelody: controles multimedia de Windows, teclas globales y modo juego.
 // Se compila con compilar.ps1 (el compilador de C# viene con Windows) y sustituye a aoi_smtc.ps1.
-// Entrada (una orden por línea):  META:título\tartista\tálbum\tportada · STATUS:Playing|Paused|Stopped · LOW:1|0 · TRIM · QUIT
-// Salida: play pause toggle stop next previous · game:0 (nada a pantalla completa) game:1 (en otra pantalla) game:2 (tapa la app)
+// Entrada (una orden por línea):  META:título\tartista\tálbum\tportada · STATUS:Playing|Paused|Stopped · LOW:1|0 · KEYS:1|0 (atajos del modo Gaming) · TRIM · QUIT
+// Salida: play pause toggle stop next previous volume+ volume- bar · game:0 (nada a pantalla completa) game:1 (en otra pantalla) game:2 (tapa la app)
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -40,6 +40,8 @@ static class AoiBridge {
     [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr p);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowEx(uint ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr p);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -61,7 +63,7 @@ static class AoiBridge {
     [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int cls, ref uint info, int size);
     [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
 
-    const uint WM_TIMER = 0x113, WM_QUIT = 0x12, WM_LINE = 0x8001;
+    const uint WM_TIMER = 0x113, WM_QUIT = 0x12, WM_LINE = 0x8001, WM_HOTKEY = 0x312;
 
     static readonly ConcurrentQueue<string> lines = new ConcurrentQueue<string>();
     static readonly object outLock = new object();
@@ -151,6 +153,18 @@ static class AoiBridge {
         }
     }
 
+    // Ctrl+Alt + espacio, derecha, izquierda, arriba, abajo y H. Windows solo avisa de estas: no se lee el resto del teclado.
+    static readonly uint[] keyCodes = { 0x20, 0x27, 0x25, 0x26, 0x28, 0x48 };
+    static readonly string[] keyNames = { "toggle", "next", "previous", "volume+", "volume-", "bar" };
+
+    static void Keys(bool on) {
+        for (int i = 0; i < keyCodes.Length; i++) {
+            UnregisterHotKey(IntPtr.Zero, i + 1);
+            // Solo el volumen se repite al mantenerlo pulsado
+            if (on) RegisterHotKey(IntPtr.Zero, i + 1, 3u | (i == 3 || i == 4 ? 0u : 0x4000u), keyCodes[i]);
+        }
+    }
+
     static void CheckGame() {
         int g = 0;
         IntPtr fg = GetForegroundWindow();
@@ -200,6 +214,8 @@ static class AoiBridge {
             else if (line.StartsWith("META:") && smtc != null) SetMeta(line.Substring(5));
             else if (line == "LOW:1") Low(true);
             else if (line == "LOW:0") Low(false);
+            else if (line == "KEYS:1") Keys(true);
+            else if (line == "KEYS:0") Keys(false);
             else if (line == "TRIM") { EmptyWorkingSet(parentHandle); EmptyWorkingSet(GetCurrentProcess()); }
         } catch { }
     }
@@ -232,9 +248,11 @@ static class AoiBridge {
             string s;
             while (lines.TryDequeue(out s)) Handle(s);
             if (m.message == WM_TIMER && m.hwnd == IntPtr.Zero) CheckGame();
+            if (m.message == WM_HOTKEY) { int k = (int)m.wParam - 1; if (k >= 0 && k < keyNames.Length) Write(keyNames[k]); }
             TranslateMessage(ref m); DispatchMessage(ref m);
         }
         Low(false);
+        Keys(false);
         Hook(false);
         return 0;
     }

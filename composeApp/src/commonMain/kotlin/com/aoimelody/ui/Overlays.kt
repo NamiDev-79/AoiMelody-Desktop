@@ -419,12 +419,12 @@ fun DialogHost() {
                         try {
                             val copied = ctl.platform.readClipboardText()?.trim().orEmpty()
                             if (copied.isBlank()) {
-                                ctl.toast("", "El portapapeles está vacío", "Copia la dirección directa de una imagen")
+                                ctl.toastError("", "El portapapeles está vacío", "Copia la dirección directa de una imagen")
                             } else {
                                 imageUrl = copied
                             }
                         } catch (e: Exception) {
-                            ctl.toast("", "No se pudo leer el portapapeles", e.message ?: "Pega la dirección manualmente", 2)
+                            ctl.toastError("", "No se pudo leer el portapapeles", e.message ?: "Pega la dirección manualmente", 2)
                         }
                     }, small = true)
                     GhostButton("Abrir WebView2", { ctl.searchTrackArtwork(track.id, d.source) }, small = true)
@@ -434,7 +434,7 @@ fun DialogHost() {
                     GhostButton("Cancelar", close)
                     GradientButton("Usar portada", {
                         if (imageUrl.isBlank()) {
-                            ctl.toast("", "Falta la dirección de la imagen", "Pega una URL directa de imagen")
+                            ctl.toastError("", "Falta la dirección de la imagen", "Pega una URL directa de imagen")
                         } else {
                             ctl.setTrackArtwork(track.id, imageUrl.trim(), isUrl = true)
                         }

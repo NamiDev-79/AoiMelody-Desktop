@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,11 +45,11 @@ import com.aoimelody.ui.components.stateLayer
 import com.aoimelody.ui.theme.LocalAoi
 
 /** Tamaño del menú de la bandeja. Fijo: la ventana se coloca junto al icono antes de dibujarse. */
-val TrayMenuSize = DpSize(248.dp, 228.dp)
+val TrayMenuSize = DpSize(248.dp, 263.dp)
 
-/** Menú del icono de la bandeja del sistema: la canción, sus controles y tres opciones. */
+/** Menú del icono de la bandeja del sistema: la canción, sus controles y las opciones. */
 @Composable
-fun TrayMenu(ctl: AppController, onShow: () -> Unit, onMini: () -> Unit, onQuit: () -> Unit) {
+fun TrayMenu(ctl: AppController, onShow: () -> Unit, onMini: () -> Unit, onGaming: () -> Unit, onQuit: () -> Unit) {
     AoiProviders(ctl, scale = 1f) {
         val c = LocalAoi.current
         val shape = RoundedCornerShape(14.dp)
@@ -75,6 +76,7 @@ fun TrayMenu(ctl: AppController, onShow: () -> Unit, onMini: () -> Unit, onQuit:
             Box(Modifier.padding(horizontal = 4.dp, vertical = 5.dp).fillMaxWidth().height(1.dp).background(c.line))
             TrayMenuItem(Icons.Rounded.OpenInFull, "Abrir AoiMelody", onShow)
             TrayMenuItem(Icons.Rounded.PictureInPictureAlt, "Mini reproductor", onMini)
+            TrayMenuItem(Icons.Rounded.SportsEsports, "Modo Gaming", onGaming)
             TrayMenuItem(Icons.AutoMirrored.Rounded.Logout, "Salir", onQuit)
         }
     }
