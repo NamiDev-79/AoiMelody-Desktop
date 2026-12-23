@@ -55,12 +55,6 @@ fun formatSize(bytes: Long): String = when {
 val WEEKDAYS_SHORT = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
 val WEEKDAYS_JP = listOf("月", "火", "水", "木", "金", "土", "日")
 
-fun greeting(hour: Int): Pair<String, String> = when (hour) {
-    in 5..11 -> "おはよう" to "Buenos días"
-    in 12..18 -> "こんにちは" to "Buenas tardes"
-    else -> "こんばんは" to "Buenas noches"
-}
-
 fun stableHue(seed: String): Float {
     var h = 0
     for (c in seed) h = h * 31 + c.code

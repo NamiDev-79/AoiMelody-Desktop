@@ -1,5 +1,29 @@
 package com.aoimelody.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.DoneAll
+import com.aoimelody.core.Mission
+import com.aoimelody.core.MissionKind
+import com.aoimelody.ui.components.HeartButton
+import com.aoimelody.ui.components.PetSprite
+import com.aoimelody.ui.components.hasJapanese
+import com.aoimelody.ui.theme.AoiLook
 import androidx.compose.material.icons.rounded.Pets
 import com.aoimelody.ui.components.PixelArtBadge
 import com.aoimelody.ui.components.PetSlot
@@ -7,15 +31,7 @@ import com.aoimelody.ui.components.PetSize
 
 import com.aoimelody.ui.components.glassSurface
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,15 +52,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FiberNew
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,10 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -69,9 +77,6 @@ import com.aoimelody.core.MissionProgress
 import com.aoimelody.core.Pets
 import com.aoimelody.core.Screen
 import com.aoimelody.core.SmartList
-import com.aoimelody.core.StatsEngine
-import com.aoimelody.core.formatListen
-import com.aoimelody.core.greeting
 import com.aoimelody.core.localDateTime
 import com.aoimelody.core.nowMs
 import com.aoimelody.model.Track
@@ -83,10 +88,8 @@ import com.aoimelody.ui.components.GradientButton
 import com.aoimelody.ui.components.HoverBox
 import com.aoimelody.ui.components.LocalController
 import com.aoimelody.ui.components.ProgressLine
-import com.aoimelody.ui.components.SectionTitle
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiSpace
-import com.aoimelody.ui.theme.AoiRatio
 import com.aoimelody.ui.theme.AoiText
 import com.aoimelody.ui.theme.aoiShadow1
 import com.aoimelody.ui.components.stateLayer
@@ -103,107 +106,201 @@ import com.aoimelody.ui.theme.LocalAoiFonts
 @Composable
 fun HomeScreen() {
     val ctl = LocalController.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp)) {
-        item { HeroRow() }
-        if (ctl.visibleTracks.isEmpty()) {
-            item { EmptyLibraryCard() }
-            return@LazyColumn
+    val tracks = ctl.visibleTracks
+    if (tracks.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(32.dp)) { EmptyLibraryCard() }
+        return
+    }
+    val recent = ctl.smartTracks(SmartList.RECENT).take(14)
+    val top = ctl.smartTracks(SmartList.MOST_PLAYED).take(9)
+    val albums = remember(tracks) { tracks.groupBy { it.albumKey }.values.sortedByDescending { l -> l.maxOf { it.addedAt } }.take(14) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp), verticalArrangement = Arrangement.spacedBy(34.dp)) {
+        item { HomeHero(ctl.current ?: recent.firstOrNull() ?: tracks.first()) }
+        item { MixRow() }
+        if (recent.size > 1) item {
+            Shelf("Vuelve a ponerlas", "最近再生", { ctl.ui.go(Screen.SmartDetail(SmartList.RECENT)) }) { TrackCardRow(recent) }
+        }
+        if (top.size >= 3) item {
+            Shelf("Tus más escuchadas", "ヘビロテ", { ctl.ui.go(Screen.SmartDetail(SmartList.MOST_PLAYED)) }) { RankRow(top) }
         }
         item {
-            Spacer(Modifier.height(26.dp))
-            MissionsCard()
-        }
-        val recent = ctl.smartTracks(SmartList.RECENT).take(14)
-        if (recent.isNotEmpty()) item {
-            Spacer(Modifier.height(30.dp))
-            SectionTitle("Continuar escuchando", "最近再生") {
-                GhostButton("Ver todo", { ctl.ui.go(Screen.SmartDetail(SmartList.RECENT)) }, small = true)
-            }
-            Spacer(Modifier.height(12.dp))
-            TrackCardRow(recent)
-        }
-        item {
-            val albums = ctl.visibleTracks.groupBy { it.albumKey }.values.sortedByDescending { l -> l.maxOf { it.addedAt } }.take(14)
-            Spacer(Modifier.height(30.dp))
-            SectionTitle("Añadidos recientemente", "新着アルバム") {
-                GhostButton("Álbumes", { ctl.ui.root(Screen.Albums) }, small = true)
-            }
-            Spacer(Modifier.height(12.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(albums, key = { it.first().albumKey }) { list -> AlbumCard(list, 170.dp) }
-            }
-        }
-        val top = ctl.smartTracks(SmartList.MOST_PLAYED).take(14)
-        if (top.isNotEmpty()) item {
-            Spacer(Modifier.height(30.dp))
-            SectionTitle("Tu rotación pesada", "ヘビロテ") {
-                GhostButton("Ver todo", { ctl.ui.go(Screen.SmartDetail(SmartList.MOST_PLAYED)) }, small = true)
-            }
-            Spacer(Modifier.height(12.dp))
-            TrackCardRow(top)
-        }
-        item {
-            Spacer(Modifier.height(30.dp))
-            SectionTitle("Descubre", "発見")
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
-                MixTile(Icons.Rounded.Shuffle, "Mix aleatorio", "Toda tu biblioteca", Modifier.weight(1f)) { ctl.playTracks(ctl.visibleTracks.map { it.id }, shuffle = true) }
-                MixTile(Icons.Rounded.FiberNew, "Sin escuchar", "Canciones nuevas para ti", Modifier.weight(1f)) {
-                    ctl.playTracks(ctl.smartTracks(SmartList.NEVER).map { it.id }, shuffle = true)
-                }
-                MixTile(Icons.Rounded.Favorite, "Favoritas", "Tus canciones con corazón", Modifier.weight(1f)) {
-                    ctl.playTracks(ctl.smartTracks(SmartList.FAVORITES).map { it.id }, shuffle = true)
-                }
-                MixTile(Icons.Rounded.Star, "Mejor valoradas", "4 y 5 estrellas", Modifier.weight(1f)) {
-                    ctl.playTracks(ctl.smartTracks(SmartList.TOP_RATED).map { it.id }, shuffle = true)
+            Shelf("Recién llegados", "新着アルバム", { ctl.ui.root(Screen.Albums) }) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(albums, key = { it.first().albumKey }) { list -> AlbumCard(list, 170.dp) }
                 }
             }
         }
     }
 }
 
+/** Lo que suena (o lo último que sonó) en grande y, al lado, la mascota con las misiones del día. Sin tarjeta. */
 @Composable
-private fun HeroRow() {
+private fun HomeHero(track: Track) {
+    val ctl = LocalController.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tight = maxWidth < 900.dp
+        val cover = if (tight) 180.dp else 228.dp
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HoverBox(onClick = { ctl.ui.go(Screen.AlbumDetail(track.albumKey)) }) {
+                Artwork(track.artPath, track.albumKey, Modifier.size(cover), RoundedCornerShape(AoiRadius.lg), sizePx = 480, iconSize = 56.dp)
+            }
+            Spacer(Modifier.width(AoiSpace.s5))
+            Column(Modifier.weight(1f)) {
+                val size = if (tight) 26.sp else 34.sp
+                Text(
+                    track.title,
+                    style = (if (track.title.hasJapanese()) AoiText.jaTitle else AoiText.titleLg).copy(fontSize = size, lineHeight = size * 1.2f),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                Text(track.artistName, style = AoiText.body.copy(color = LocalAoi.current.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(AoiSpace.s4))
+                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2), verticalAlignment = Alignment.CenterVertically) {
+                    val playing = ctl.isPlaying && ctl.current != null
+                    GradientButton(
+                        if (playing) "Pausar" else "Reproducir",
+                        { if (ctl.current != null) ctl.togglePlay() else ctl.playTrack(track.id, ctl.visibleTracks.map { it.id }) },
+                        icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    )
+                    HeartButton(track.id, 40.dp)
+                }
+            }
+            Spacer(Modifier.width(AoiSpace.s4))
+            if (ctl.petVisible) HoverBox { PetSprite(if (tight) PetSize.Small else PetSize.Medium) }
+            Spacer(Modifier.width(AoiSpace.s3))
+            DailyGoals(Modifier.width(148.dp))
+        }
+    }
+}
+
+/** Misiones del día como tres anillos: cuánto llevas y qué ganas, sin frases. Pulsarlas lleva a Logros. */
+@Composable
+private fun DailyGoals(modifier: Modifier) {
     val ctl = LocalController.current
     val c = LocalAoi.current
-    val fonts = LocalAoiFonts.current
-    val hour = localDateTime(nowMs()).hour
-    val (jp, es) = greeting(hour)
-    val todayMs = ctl.todayListenedMs()
-    val streak = remember(ctl.events.size) { StatsEngine.streaks(ctl.events).first }
-    val shape = RoundedCornerShape(AoiRadius.lg)
-    Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
-        Box(
-            Modifier.weight(AoiRatio.phi).fillMaxSize()
-                .clip(shape)
-                .glassSurface(shape, c.gradientTint),
-        ) {
-            Column(Modifier.fillMaxSize().padding(AoiSpace.s5)) {
-                if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text(jp, style = AoiText.jaHeading.copy(color = c.aoiInk))
-                Text("$es, ${ctl.profile.name.ifBlank { "oyente" }}", style = AoiText.titleLg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(AoiSpace.s1))
-                Text(
-                    "Hoy: ${formatListen(todayMs)} escuchados · Racha de $streak ${if (streak == 1) "día" else "días"} · ${ctl.visibleTracks.size} canciones",
-                    style = TextStyle(fontFamily = fonts.sans, fontSize = 13.sp, color = c.inkMuted, fontFeatureSettings = "tnum"),
-                )
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s2)) {
-                    GradientButton("Reproducir todo", { ctl.playTracks(ctl.visibleTracks.map { it.id }, shuffle = true) }, icon = Icons.Rounded.Shuffle)
-                    GhostButton("Favoritas", { ctl.ui.go(Screen.SmartDetail(SmartList.FAVORITES)) }, icon = Icons.Rounded.Favorite)
-                    // En una ventana estrecha no caben tres botones; Estadísticas ya está en el menú
-                    if (!com.aoimelody.ui.theme.AoiLook.narrow) GhostButton("Estadísticas", { ctl.ui.root(Screen.Stats) }, icon = Icons.Rounded.Explore)
+    val missions = remember(ctl.events.size, ctl.profile.counters, ctl.liveListenedStep / 3) { ctl.missions() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AoiSpace.s1)) {
+        missions.forEach { mp ->
+            val src = remember { MutableInteractionSource() }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AoiRadius.sm)).hoverable(src).stateLayer(src)
+                    .clickable(interactionSource = src, indication = null) { ctl.ui.root(Screen.Achievements) }.handCursor()
+                    .semantics { contentDescription = mp.mission.text }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val w = 4.dp.toPx()
+                        val box = Size(size.width - w, size.height - w)
+                        drawArc(c.ink.copy(alpha = 0.12f), 0f, 360f, false, Offset(w / 2, w / 2), box, style = Stroke(w))
+                        if (mp.fraction > 0f) drawArc(c.aoiInk, -90f, 360f * mp.fraction, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                    Icon(if (mp.done) Icons.Rounded.Check else missionIcon(mp.mission.kind), null, tint = if (mp.done) c.aoiInk else c.ink, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(AoiSpace.s2))
+                Column {
+                    Text(missionShort(mp.mission), style = AoiText.label, maxLines = 1)
+                    Text(if (mp.done) "Hecho" else "+${mp.mission.xp} XP", style = AoiText.caption.copy(color = c.aoiInk), maxLines = 1)
                 }
             }
         }
-        PetCard(Modifier.weight(1f).fillMaxSize(), todayMs)
+    }
+}
+
+private fun missionIcon(k: MissionKind): ImageVector = when (k) {
+    MissionKind.MINUTES -> Icons.Rounded.Schedule
+    MissionKind.TRACKS -> Icons.Rounded.MusicNote
+    MissionKind.ARTISTS -> Icons.Rounded.Mic
+    MissionKind.NEW_TRACKS -> Icons.Rounded.Explore
+    MissionKind.FAVORITES -> Icons.Rounded.Favorite
+    MissionKind.GENRES -> Icons.Rounded.Category
+    MissionKind.COMPLETE -> Icons.Rounded.DoneAll
+}
+
+private fun missionShort(m: Mission): String = "${m.target} " + when (m.kind) {
+    MissionKind.MINUTES -> "minutos"
+    MissionKind.TRACKS -> "canciones"
+    MissionKind.ARTISTS -> "artistas"
+    MissionKind.NEW_TRACKS -> "nuevas"
+    MissionKind.FAVORITES -> "favoritas"
+    MissionKind.GENRES -> "géneros"
+    MissionKind.COMPLETE -> "completas"
+}
+
+/** Mezclas de un toque: cada una enseña tres carátulas de lo que va a sonar. Las vacías no aparecen. */
+@Composable
+private fun MixRow() {
+    val ctl = LocalController.current
+    val mixes = listOf(
+        "Aleatorio" to ctl.visibleTracks,
+        "Sin estrenar" to ctl.smartTracks(SmartList.NEVER),
+        "Favoritas" to ctl.smartTracks(SmartList.FAVORITES),
+        "Las mejores" to ctl.smartTracks(SmartList.TOP_RATED),
+    ).filter { it.second.isNotEmpty() }
+    Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
+        mixes.forEach { (name, list) -> MixPill(name, list, Modifier.weight(1f)) { ctl.playTracks(list.map { it.id }, shuffle = true) } }
     }
 }
 
 @Composable
-private fun HeroButton(text: String, icon: ImageVector, onClick: () -> Unit) {
+private fun MixPill(name: String, list: List<Track>, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAoi.current
-    @Suppress("UNUSED_VARIABLE") val unused = c
-    GhostButton(text, onClick, icon = icon)
+    val covers = remember(list.size, list.first().id) { list.distinctBy { it.albumKey }.take(3) }
+    val src = remember { MutableInteractionSource() }
+    val hovered by src.collectIsHoveredAsState()
+    Row(
+        modifier.height(60.dp).clip(CircleShape).background(c.ink.copy(alpha = 0.07f)).hoverable(src).stateLayer(src)
+            .clickable(interactionSource = src, indication = null, onClick = onClick).handCursor().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width((44 + 18 * (covers.size - 1)).dp)) {
+            covers.indices.reversed().forEach { i ->
+                Artwork(covers[i].artPath, covers[i].albumKey, Modifier.offset(x = (18 * i).dp).size(44.dp), CircleShape, sizePx = 96, iconSize = 16.dp)
+            }
+        }
+        Spacer(Modifier.width(AoiSpace.s3))
+        Text(name, style = AoiText.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.PlayArrow, null, tint = if (hovered) c.aoiInk else c.inkMuted, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(4.dp))
+    }
+}
+
+/** Estante: el propio título lleva a la lista completa. */
+@Composable
+private fun Shelf(title: String, jp: String, onMore: () -> Unit, content: @Composable () -> Unit) {
+    val c = LocalAoi.current
+    Column {
+        HoverBox(onClick = onMore) { hovered ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = AoiText.title)
+                Icon(Icons.Rounded.ChevronRight, "Ver todo", tint = if (hovered) c.aoiInk else c.inkMuted, modifier = Modifier.size(26.dp))
+                if (AoiLook.showJapanese) Text(jp, style = AoiText.jaCaption)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        content()
+    }
+}
+
+/** Las más escuchadas con su puesto en grande, medio tapado por la carátula. */
+@Composable
+private fun RankRow(tracks: List<Track>) {
+    val ctl = LocalController.current
+    val c = LocalAoi.current
+    val ids = remember(tracks) { tracks.map { it.id } }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        itemsIndexed(tracks, key = { _, t -> t.id }) { i, t ->
+            Box {
+                Text(
+                    "${i + 1}",
+                    style = AoiText.stat.copy(fontSize = 120.sp, lineHeight = 120.sp, fontWeight = FontWeight.Black, color = if (i == 0) c.aoiInk else c.ink.copy(alpha = 0.22f)),
+                    modifier = Modifier.padding(top = 22.dp),
+                )
+                Box(Modifier.padding(start = 54.dp)) {
+                    MediaCard(t.artPath, t.albumKey, t.title, t.artistName, 140.dp, onPlay = { ctl.playTrack(t.id, ids) }) { ctl.playTrack(t.id, ids) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -344,35 +441,6 @@ private fun EmptyLibraryCard() {
             Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
                 GradientButton("Añadir carpeta de música", { ctl.addFolder() }, icon = Icons.Rounded.CreateNewFolder)
                 GhostButton("Abrir archivos…", { ctl.addFilesDialog() }, icon = Icons.Rounded.FolderOpen)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MixTile(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = LocalAoi.current
-    val shape = RoundedCornerShape(AoiRadius.md)
-    val src = remember { MutableInteractionSource() }
-    Box(modifier) {
-        Row(
-            Modifier.fillMaxWidth().clip(shape)
-                .glassSurface(shape, edge = c.lineStrong)
-                .hoverable(src).stateLayer(src)
-                .clickable(interactionSource = src, indication = null, onClick = onClick).handCursor()
-                .padding(AoiSpace.s3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(AoiRadius.sm)).background(c.surfaceSunken).border(1.dp, c.line, RoundedCornerShape(AoiRadius.sm)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(AoiSpace.s3))
-            Column {
-                Text(title, style = AoiText.bodyStrong)
-                Text(subtitle, style = AoiText.meta)
             }
         }
     }

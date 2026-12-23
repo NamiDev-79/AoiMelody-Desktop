@@ -322,6 +322,8 @@ data class AccessoryDef(
     val unlock: AccessoryUnlock = AccessoryUnlock.Free,
     val default: AccessoryPos = AccessoryPos(),
     val behind: Boolean = false,
+    /** Decorado (un torii, un arcoíris): salvo que se pida, no sigue a la mascota. */
+    val scenery: Boolean = false,
     val custom: Boolean = false,
     val author: String = "",
 )
@@ -336,7 +338,11 @@ data class PlacedAccessory(
     val rotation: Float = 0f,
     val flip: Boolean = false,
     val behind: Boolean = false,
-)
+    /** Fijo en su sitio (true) o siguiendo a la mascota (false); sin elegir, según el accesorio. */
+    val pinned: Boolean? = null,
+) {
+    fun isPinned(d: AccessoryDef): Boolean = pinned ?: d.scenery
+}
 
 object PetAccessories {
     /** Centro en píxeles del cuadro de la mascota (96×96) y lado del dibujo: así sus píxeles miden lo mismo que los de ella. */
@@ -352,7 +358,7 @@ object PetAccessories {
         AccessoryDef("tophat", "Chistera", "🎩", unlock = AccessoryUnlock.Level(12), default = at(47.5f, 37f, 22)),
         AccessoryDef("sparkles", "Destellos", "✨", unlock = AccessoryUnlock.Level(16), default = at(73f, 42f, 20)),
         AccessoryDef("gem", "Gema", "💎", unlock = AccessoryUnlock.Level(20), default = at(47.5f, 77f, 11)),
-        AccessoryDef("torii", "Torii", "⛩️", unlock = AccessoryUnlock.Level(30), default = at(48f, 46f, 84), behind = true),
+        AccessoryDef("torii", "Torii", "⛩️", unlock = AccessoryUnlock.Level(30), default = at(48f, 46f, 84), behind = true, scenery = true),
         AccessoryDef("headphones", "Auriculares", "🎧", unlock = AccessoryUnlock.Achievement("hours_10"), default = at(47.5f, 53f, 42)),
         AccessoryDef("crown", "Corona", "👑", unlock = AccessoryUnlock.Achievement("center"), default = at(47.5f, 39f, 20)),
         AccessoryDef("mic", "Micrófono", "🎤", unlock = AccessoryUnlock.Achievement("karaoke"), default = at(64f, 76f, 18)),
@@ -360,14 +366,14 @@ object PetAccessories {
         AccessoryDef("flame", "Llama de racha", "🔥", unlock = AccessoryUnlock.Achievement("streak_3"), default = at(23f, 78f, 17)),
         AccessoryDef("moon", "Luna", "🌙", unlock = AccessoryUnlock.Achievement("night_owl"), default = at(23f, 36f, 18)),
         AccessoryDef("medal", "Medalla", "🏅", unlock = AccessoryUnlock.Achievement("plays_100"), default = at(47.5f, 79f, 14)),
-        AccessoryDef("rainbow", "Arcoíris", "🌈", unlock = AccessoryUnlock.Achievement("rainbow"), default = at(48f, 54f, 72), behind = true),
+        AccessoryDef("rainbow", "Arcoíris", "🌈", unlock = AccessoryUnlock.Achievement("rainbow"), default = at(48f, 54f, 72), behind = true, scenery = true),
         AccessoryDef("maple", "Hoja de arce", "🍁", unlock = AccessoryUnlock.Achievement("four_seasons"), default = at(36f, 44f, 20)),
-        AccessoryDef("kadomatsu", "Kadomatsu", "🎍", unlock = AccessoryUnlock.Achievement("new_year"), default = at(18f, 75f, 26)),
+        AccessoryDef("kadomatsu", "Kadomatsu", "🎍", unlock = AccessoryUnlock.Achievement("new_year"), default = at(18f, 75f, 26), scenery = true),
         AccessoryDef("cassette", "Casete", "📼", unlock = AccessoryUnlock.Achievement("rewind"), default = at(77f, 78f, 20)),
         AccessoryDef("palette", "Paleta", "🎨", unlock = AccessoryUnlock.Achievement("stylist"), default = at(20f, 78f, 20)),
         AccessoryDef("paw", "Huellita", "🐾", unlock = AccessoryUnlock.Achievement("pet_pal"), default = at(74f, 50f, 14)),
         AccessoryDef("lantern", "Farolillo", "🏮", unlock = AccessoryUnlock.Achievement("midnight"), default = at(18f, 52f, 19)),
-        AccessoryDef("wave", "Ola", "🌊", unlock = AccessoryUnlock.Achievement("session_2h"), default = at(44f, 59f, 60), behind = true),
+        AccessoryDef("wave", "Ola", "🌊", unlock = AccessoryUnlock.Achievement("session_2h"), default = at(44f, 59f, 60), behind = true, scenery = true),
     )
 
     fun fromInstalled(a: InstalledAccessory): AccessoryDef = AccessoryDef(

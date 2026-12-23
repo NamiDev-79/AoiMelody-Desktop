@@ -1,9 +1,18 @@
 package com.aoimelody.ui.screens
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import com.aoimelody.core.StatsSummary
+import com.aoimelody.ui.components.GhostButton
+import com.aoimelody.ui.components.HoverBox
 import kotlinx.datetime.LocalDate
 import com.aoimelody.ui.theme.AoiLook
 import com.aoimelody.core.MONTHS_SHORT
-import com.aoimelody.core.MONTHS
 import com.aoimelody.core.DAYPARTS
 import com.aoimelody.core.delta
 import com.aoimelody.core.Recaps
@@ -37,7 +46,6 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.aoimelody.ui.components.IconTile
-import com.aoimelody.ui.components.glassSurface
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,12 +66,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import com.aoimelody.ui.theme.AoiSquircleShape as RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Text
@@ -96,202 +100,361 @@ import com.aoimelody.ui.components.Chip
 import com.aoimelody.ui.components.EmptyState
 import com.aoimelody.ui.components.GlassCard
 import com.aoimelody.ui.components.LocalController
-import com.aoimelody.ui.components.PageHeader
 import com.aoimelody.ui.components.ProgressLine
 import com.aoimelody.ui.components.SectionTitle
-import com.aoimelody.ui.components.StatTile
 import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.theme.AoiRadius
 import com.aoimelody.ui.theme.AoiSpace
 import com.aoimelody.ui.theme.AoiText
-import com.aoimelody.ui.theme.aoiShadow2
 import com.aoimelody.ui.components.stateLayer
-import com.aoimelody.ui.components.handCursor
 import com.aoimelody.ui.components.cleanCopy
-import com.aoimelody.ui.components.hasJapanese
 import com.aoimelody.ui.components.trackTitleStyle
-import com.aoimelody.ui.components.Artwork
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
-import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.aoimelody.ui.theme.LocalAoi
-import com.aoimelody.ui.theme.LocalAoiFonts
 
+/**
+ * Lo primero es lo que apetece mirar (tu música, con carátulas) y se explica solo. Las cifras sueltas y las gráficas de
+ * detalle siguen estando, detrás de «Ver todos los datos».
+ */
 @Composable
 fun StatsScreen() {
     val ctl = LocalController.current
-    val c = LocalAoi.current
     var period by remember { mutableStateOf(1) } // 0 = 7 días, 1 = 30 días, 2 = 12 meses, 3 = siempre
+    var details by remember { mutableStateOf(false) }
     val days = when (period) { 0 -> 7; 1 -> 30; 2 -> 365; else -> null }
     val s = remember(ctl.events, period) { StatsEngine.compute(ctl.events, days) }
     val prev = remember(ctl.events, period) { if (days == null) null else StatsEngine.previous(ctl.events, s) }
-    val insights = remember(s, prev) { StatsEngine.insights(s, prev) }
     // Las cifras y gráficas «crecen» al entrar y al cambiar de periodo.
     val grow = remember { Animatable(0f) }
-    LaunchedEffect(period) { grow.snapTo(0f); grow.animateTo(1f, tween(if (AoiLook.reduceMotion || AoiLook.economy) 0 else 900, easing = FastOutSlowInEasing)) }
-    val g = grow.value
-    val prevLabel = when (period) { 0 -> "vs 7 días anteriores"; 1 -> "vs 30 días anteriores"; 2 -> "vs año anterior"; else -> "" }
+    LaunchedEffect(period) { grow.snapTo(0f); grow.animateTo(1f, tween(if (AoiLook.reduceMotion || AoiLook.economy) 0 else 700, easing = FastOutSlowInEasing)) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(32.dp), verticalArrangement = Arrangement.spacedBy(38.dp)) {
         item {
-            PageHeader("Estadísticas", "統計 · STATS", "Tu historia musical en números, explicada") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("Estadísticas", "統計", Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("7 días", "30 días", "12 meses", "Siempre").forEachIndexed { i, l -> Chip(l, period == i, { period = i }) }
                 }
             }
         }
-        // Rebobinados: accesos al resumen del mes y del año
-        item { RecapShortcuts() }
         if (s.plays == 0 && s.totalMs == 0L) {
-            item { EmptyState("", "Aún no hay datos en este periodo", "Escucha algunas canciones y vuelve aquí para ver tus estadísticas") }
+            item { EmptyState("", "Aún no hay datos en este periodo", "Pon algo de música y vuelve") }
+            item { RecapShortcuts() }
             return@LazyColumn
         }
-        // KPIs con comparativa y explicación
+        item { TimeHero(s, prev) { grow.value } }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
-                    KpiTile(Icons.Rounded.Schedule, "Tiempo escuchado", formatListen((s.totalMs * g).toLong()), "Suma de todo lo que sonó",
-                        prev?.let { delta(s.totalMs, it.totalMs) }, prevLabel, Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.PlayArrow, "Reproducciones", formatCount((s.plays * g).toLong()), "Veces que pusiste una canción",
-                        prev?.let { delta(s.plays.toLong(), it.plays.toLong()) }, prevLabel, Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.MusicNote, "Canciones distintas", formatCount((s.uniqueTracks * g).toLong()), "${s.newTracks} eran nuevas para ti",
-                        prev?.let { delta(s.uniqueTracks.toLong(), it.uniqueTracks.toLong()) }, prevLabel, Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.Mic, "Artistas", formatCount((s.uniqueArtists * g).toLong()), "${s.newArtists} descubiertos en el periodo",
-                        prev?.let { delta(s.uniqueArtists.toLong(), it.uniqueArtists.toLong()) }, prevLabel, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
-                    KpiTile(Icons.Rounded.LocalFireDepartment, "Racha actual", "${s.currentStreak} días", "Días seguidos con 1 min o más · mejor: ${s.bestStreak}", null, "", Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.CalendarToday, "Media por día activo", formatListen((s.avgDailyMs * g).toLong()), "Escuchaste ${s.activeDays} de ${s.days} días",
-                        prev?.let { delta(s.avgDailyMs, it.avgDailyMs) }, prevLabel, Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.CheckCircle, "Canciones completas", formatPercent(s.completionRate * g), "El resto las cambiaste antes del final", null, "", Modifier.weight(1f))
-                    KpiTile(Icons.Rounded.AccessTime, "Hora favorita", "${s.peakHour}:00", "Y tu día fuerte es el ${WEEKDAYS_LONG[s.favoriteWeekday]}", null, "", Modifier.weight(1f))
-                }
-            }
-        }
-        // Personalidad + franjas del día
-        item {
-            val (kind, text) = StatsEngine.personality(s)
-            GlassCard(Modifier.fillMaxWidth(), padding = AoiSpace.s5) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(personalityIcon(kind), size = 56.dp)
-                    Spacer(Modifier.width(AoiSpace.s4))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("Tu personalidad musical", style = AoiText.label.copy(color = c.inkMuted))
-                            Spacer(Modifier.width(AoiSpace.s2))
-                            if (com.aoimelody.ui.theme.AoiLook.showJapanese) Text("音楽タイプ", style = AoiText.jaCaption)
-                        }
-                        Text(text.cleanCopy(), style = AoiText.title)
-                        Text("Se decide por la hora a la que más escuchas.", style = AoiText.meta)
-                    }
-                }
-                Spacer(Modifier.height(AoiSpace.s4))
-                DaypartBar(s.dayparts, g)
-            }
-        }
-        // Datos curiosos
-        if (insights.isNotEmpty()) item {
-            Column {
-                SectionTitle("Datos curiosos", "豆知識")
-                Spacer(Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
-                    insights.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
-                            row.forEach { InsightCard(it, Modifier.weight(1f)) }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
-        }
-        // Gráfica diaria
-        item {
-            GlassCard(Modifier.fillMaxWidth()) {
-                SectionTitle("Actividad diaria", "毎日")
-                Text("Pasa el ratón por una barra para ver el día. La línea discontinua es tu media en días con música.", style = AoiText.meta)
-                Spacer(Modifier.height(14.dp))
-                DailyChart(s.daily, g)
-            }
-        }
-        // Heatmap + por día de la semana
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                GlassCard(Modifier.weight(1.6f)) {
-                    SectionTitle("Cuándo escuchas", "ヒートマップ")
-                    Text("Cada casilla es una hora de un día de la semana: cuanto más intensa, más música.", style = AoiText.meta)
-                    Spacer(Modifier.height(14.dp))
-                    Heatmap(s.heat)
-                }
-                GlassCard(Modifier.weight(1f)) {
-                    SectionTitle("Por día", "曜日")
-                    Text("Tiempo total de cada día de la semana.", style = AoiText.meta)
-                    Spacer(Modifier.height(14.dp))
-                    WeekdayBars(s.byWeekday, g)
-                }
-            }
-        }
-        // Descubrimiento y sesiones
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                GlassCard(Modifier.weight(1f)) {
-                    SectionTitle("Descubrir o repetir", "発見")
-                    Text("Qué parte de tus canciones era nueva para ti en este periodo.", style = AoiText.meta)
-                    Spacer(Modifier.height(14.dp))
-                    BalanceBar(s.discoveryRate * g, "Nuevas · ${s.newTracks}", "Conocidas · ${s.uniqueTracks - s.newTracks}")
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        when {
-                            s.discoveryRate >= 0.6f -> "Eres de explorar: más de la mitad de lo que suena es nuevo."
-                            s.discoveryRate >= 0.3f -> "Equilibrio: mezclas descubrimientos con tus clásicas."
-                            else -> "Fidelidad: tus canciones de siempre llevan la voz cantante."
-                        },
-                        style = AoiText.body,
-                    )
-                }
-                GlassCard(Modifier.weight(1f)) {
-                    SectionTitle("Sesiones", "セッション")
-                    Text("Una sesión son escuchas seguidas; termina tras 20 minutos de silencio.", style = AoiText.meta)
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
-                        MiniStat("${s.sessions}", "sesiones", Modifier.weight(1f))
-                        MiniStat(formatListen(s.avgSessionMs), "de media", Modifier.weight(1f))
-                        MiniStat(formatListen(s.longestSessionMs), "la más larga", Modifier.weight(1f))
-                    }
-                    s.bestDay?.let { (d, ms) ->
-                        Spacer(Modifier.height(10.dp))
-                        Text("Tu mejor día fue el ${d.dayOfMonth} de ${MONTHS[d.monthNumber - 1]}: ${formatListen(ms)} de música.", style = AoiText.body)
-                    }
-                }
-            }
-        }
-        // Tops
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TopList("Top canciones", "トップ曲", s.topTracks, s.totalMs, Modifier.weight(1f), showArt = true) { r ->
-                    r.trackId?.let { id -> ctl.playTrack(id, s.topTracks.mapNotNull { it.trackId }) }
-                }
-                TopList("Top artistas", "トップアーティスト", s.topArtists, s.totalMs, Modifier.weight(1f)) { r -> ctl.ui.go(Screen.ArtistDetail(r.key)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s6), verticalAlignment = Alignment.Bottom) {
+                Podium(s.topTracks.take(3), Modifier.weight(1.15f))
+                ArtistBubbles(s.topArtists.take(4), Modifier.weight(1f)) { grow.value }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TopList("Top álbumes", "トップアルバム", s.topAlbums, s.totalMs, Modifier.weight(1f)) { r ->
-                    ctl.tracks.firstOrNull { it.albumName == r.key }?.let { ctl.ui.go(Screen.AlbumDetail(it.albumKey)) }
-                }
-                TopList("Top géneros", "トップジャンル", s.topGenres, s.totalMs, Modifier.weight(1f)) { r -> ctl.ui.go(Screen.GenreDetail(r.key)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s6), verticalAlignment = Alignment.CenterVertically) {
+                ListeningClock(s, Modifier.weight(1.15f)) { grow.value }
+                Curiosities(s, prev, Modifier.weight(1f))
             }
         }
+        item { RecapShortcuts() }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "Reiniciar estadísticas…", fontSize = 12.sp, color = c.text3,
-                    modifier = Modifier.clickable { ctl.ui.dialog = com.aoimelody.core.DialogState.ResetStats }.handCursor().padding(8.dp),
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GhostButton(
+                    if (details) "Ocultar los datos" else "Ver todos los datos", { details = !details },
+                    icon = if (details) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 )
             }
+        }
+        if (details) statsDetails(s)
+    }
+}
+
+/** El tiempo de música en grande y su ritmo en barras. La comparación solo sale si es buena noticia. */
+@Composable
+private fun TimeHero(s: StatsSummary, prev: StatsSummary?, grow: () -> Float) {
+    val c = LocalAoi.current
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.width(300.dp)) {
+            Text(formatListen((s.totalMs * grow()).toLong()), style = AoiText.stat.copy(fontSize = 50.sp, lineHeight = 56.sp), maxLines = 1)
+            Text("de música", style = AoiText.body.copy(color = c.inkMuted))
+            Spacer(Modifier.height(AoiSpace.s3))
+            Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
+                val up = prev?.let { delta(s.totalMs, it.totalMs) }?.let { (it * 100).toInt() } ?: 0
+                if (up in 1..999) Highlight(Icons.Rounded.TrendingUp, "+$up%")
+                if (s.currentStreak >= 2) Highlight(Icons.Rounded.LocalFireDepartment, "${s.currentStreak} días seguidos")
+            }
+        }
+        Spacer(Modifier.width(AoiSpace.s5))
+        RhythmBars(s.daily, Modifier.weight(1f), grow)
+    }
+}
+
+@Composable
+private fun Highlight(icon: ImageVector, text: String) {
+    val c = LocalAoi.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text, style = AoiText.label.copy(color = c.aoiInk), maxLines = 1)
+    }
+}
+
+/** Agrupa los días para que siempre haya pocas barras: por día, por mes o por año. */
+internal fun rhythm(daily: List<Pair<LocalDate, Long>>): List<Pair<String, Long>> {
+    if (daily.size <= 31) return daily.map { (d, v) -> "${d.dayOfMonth} ${MONTHS_SHORT[d.monthNumber - 1].lowercase()}" to v }
+    val months = daily.groupBy { it.first.year to it.first.monthNumber }
+    if (months.size <= 24) return months.map { (k, l) -> "${MONTHS_SHORT[k.second - 1]} ${k.first}" to l.sumOf { it.second } }
+    return daily.groupBy { it.first.year }.map { (y, l) -> "$y" to l.sumOf { it.second } }
+}
+
+/** Barras sin ejes ni rejilla: la mejor va resaltada y con su etiqueta; al pasar el ratón, la que señales. */
+@Composable
+private fun RhythmBars(daily: List<Pair<LocalDate, Long>>, modifier: Modifier, grow: () -> Float) {
+    val c = LocalAoi.current
+    val bars = remember(daily) { rhythm(daily) }
+    val max = bars.maxOf { it.second }.coerceAtLeast(1L)
+    val best = bars.indices.maxBy { bars[it].second }
+    var hover by remember(bars) { mutableStateOf<Int?>(null) }
+    val shown = hover ?: best
+    Column(modifier) {
+        val (label, ms) = bars[shown]
+        Text(
+            "$label · ${if (ms > 0) formatListen(ms) else "sin música"}", style = AoiText.label.copy(color = c.aoiInk), maxLines = 1,
+            modifier = Modifier.align(BiasAlignment.Horizontal(((shown + 0.5f) / bars.size * 2 - 1).coerceIn(-1f, 1f))),
+        )
+        Spacer(Modifier.height(6.dp))
+        Canvas(
+            Modifier.fillMaxWidth().height(120.dp).pointerInput(bars) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val x = e.changes.firstOrNull()?.position?.x
+                        hover = if (e.type == PointerEventType.Exit || x == null) null else (x * bars.size / size.width).toInt().coerceIn(0, bars.lastIndex)
+                    }
+                }
+            },
+        ) {
+            val slot = size.width / bars.size
+            val bw = (slot * 0.62f).coerceAtMost(34.dp.toPx())
+            val stub = 4.dp.toPx()
+            bars.forEachIndexed { i, (_, v) ->
+                val h = (v.toFloat() / max * size.height * grow()).coerceAtLeast(stub)
+                val color = if (i == shown) c.aoiInk else if (v == 0L) c.ink.copy(alpha = 0.10f) else c.aoi.copy(alpha = 0.45f)
+                drawRoundRect(color, Offset(i * slot + (slot - bw) / 2, size.height - h), Size(bw, h), CornerRadius(minOf(bw / 2, 6.dp.toPx())))
+            }
+        }
+    }
+}
+
+/** Las tres canciones más escuchadas en un podio de carátulas. */
+@Composable
+private fun Podium(top: List<Ranked>, modifier: Modifier) {
+    val ctl = LocalController.current
+    val c = LocalAoi.current
+    BoxWithConstraints(modifier) {
+        val big = ((maxWidth - 32.dp) / 2.5f).coerceAtMost(200.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+            listOf(1, 0, 2).filter { it < top.size }.forEach { i ->
+                val r = top[i]
+                val side = if (i == 0) big else big * 0.75f
+                val t = r.trackId?.let { ctl.trackById[it] }
+                HoverBox(Modifier.width(side), onClick = { t?.let { ctl.playTrack(it.id, top.mapNotNull { x -> x.trackId }) } }) { hovered ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(contentAlignment = Alignment.BottomCenter) {
+                            Artwork(t?.artPath, t?.albumKey ?: r.key, Modifier.padding(bottom = 16.dp).size(side), RoundedCornerShape(AoiRadius.lg), sizePx = 360, iconSize = 36.dp)
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(if (i == 0 || hovered) c.aoi else c.surfaceRaised).border(2.dp, c.surfaceBase, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (hovered) Icon(Icons.Rounded.PlayArrow, "Reproducir", tint = c.onAoi, modifier = Modifier.size(20.dp))
+                                else Text("${i + 1}", style = AoiText.bodyStrong.copy(color = if (i == 0) c.onAoi else c.ink))
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(r.key, style = trackTitleStyle(r.key), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${r.plays} ${if (r.plays == 1) "vez" else "veces"}", style = AoiText.meta, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Los artistas en burbujas: cuanto más los escuchas, más grandes. */
+@Composable
+private fun ArtistBubbles(top: List<Ranked>, modifier: Modifier, grow: () -> Float) {
+    val ctl = LocalController.current
+    val tracks = ctl.visibleTracks
+    val covers = remember(top, tracks) { top.map { r -> tracks.firstOrNull { it.artistName == r.key && it.artPath != null } ?: tracks.firstOrNull { r.key in it.artistName } } }
+    val max = top.firstOrNull()?.ms?.coerceAtLeast(1L) ?: 1L
+    BoxWithConstraints(modifier) {
+        // El área, y no el diámetro, es proporcional al tiempo; con un mínimo para que se reconozcan
+        val sizes = top.map { kotlin.math.sqrt(it.ms.toFloat() / max).coerceAtLeast(0.5f) }
+        val gap = 14.dp
+        val unit = ((maxWidth - gap * (top.size - 1).coerceAtLeast(0)) / sizes.sum().coerceAtLeast(1f)).coerceAtMost(150.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+            top.forEachIndexed { i, r ->
+                val side = unit * sizes[i]
+                HoverBox(Modifier.width(side), onClick = { ctl.ui.go(Screen.ArtistDetail(r.key)) }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Artwork(
+                            covers[i]?.artPath, covers[i]?.albumKey ?: r.key,
+                            Modifier.size(side).graphicsLayer { val k = 0.6f + 0.4f * grow(); scaleX = k; scaleY = k }, CircleShape, sizePx = 240, iconSize = 28.dp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            r.key, style = trackTitleStyle(r.key).copy(fontSize = 13.sp, lineHeight = 17.sp), textAlign = TextAlign.Center,
+                            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Un reloj de 24 horas: cada raya es una hora, más larga cuanta más música. En el centro, tu momento del día. */
+@Composable
+private fun ListeningClock(s: StatsSummary, modifier: Modifier, grow: () -> Float) {
+    val c = LocalAoi.current
+    val (kind, text) = StatsEngine.personality(s)
+    val max = (s.byHour.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    var hover by remember(s) { mutableStateOf<Int?>(null) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) {
+            Canvas(
+                Modifier.fillMaxSize().pointerInput(s) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val p = e.changes.firstOrNull()?.position
+                            hover = if (e.type == PointerEventType.Exit || p == null) null else hourAt(p.x - size.width / 2f, p.y - size.height / 2f)
+                        }
+                    }
+                },
+            ) {
+                val inner = size.minDimension * 0.24f
+                val outer = size.minDimension * 0.5f - 4.dp.toPx()
+                for (h in 0 until 24) {
+                    val a = (h + 0.5f) / 24f * 2 * kotlin.math.PI - kotlin.math.PI / 2
+                    val dir = Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+                    val v = s.byHour[h].toFloat() / max
+                    val color = if (h == (hover ?: s.peakHour)) c.aoiInk else if (v == 0f) c.ink.copy(alpha = 0.14f) else c.aoi.copy(alpha = 0.55f)
+                    drawLine(color, center + dir * inner, center + dir * (inner + (outer - inner) * (v * grow()).coerceAtLeast(0.03f)), 8.dp.toPx(), StrokeCap.Round)
+                }
+            }
+            val h = hover
+            if (h == null) Icon(personalityIcon(kind), null, tint = c.aoiInk, modifier = Modifier.size(40.dp))
+            else Text("$h h", style = AoiText.heading.copy(color = c.aoiInk))
+        }
+        Spacer(Modifier.width(AoiSpace.s4))
+        Column(Modifier.weight(1f)) {
+            Text(text.cleanCopy().substringBefore(":"), style = AoiText.titleLg)
+            Text(hover?.let { formatListen(s.byHour[it]) } ?: "Sobre todo a las ${s.peakHour}:00", style = AoiText.body.copy(color = c.inkMuted))
+        }
+    }
+}
+
+/** Hora (0 a 23) hacia la que apunta un punto del reloj, con las 0 h arriba. */
+internal fun hourAt(dx: Float, dy: Float): Int {
+    val turn = kotlin.math.atan2(dy, dx) / (2 * kotlin.math.PI) + 0.25
+    return ((turn - kotlin.math.floor(turn)) * 24).toInt().coerceIn(0, 23)
+}
+
+private fun question(i: Insight): String = when (i.icon) {
+    "movie" -> "¿Cuántas películas caben en tu música?"
+    "time" -> "¿Y si sonara todo seguido?"
+    "artist" -> "¿Quién acapara tus oídos?"
+    "discover" -> "¿Exploras o repites?"
+    "session" -> "¿Cuánto aguantas sin parar?"
+    "skip" -> "¿Llegas al final de las canciones?"
+    "daypart" -> "¿Cuándo suenas más?"
+    else -> "¿Escuchas más que antes?"
+}
+
+/** Los datos curiosos, de uno en uno: primero la pregunta y, al tocarla, la respuesta. */
+@Composable
+private fun Curiosities(s: StatsSummary, prev: StatsSummary?, modifier: Modifier) {
+    val c = LocalAoi.current
+    // «Escuchas menos» no aporta nada: no se cuenta
+    val list = remember(s, prev) { StatsEngine.insights(s, prev).filter { it.icon != "down" } }
+    if (list.isEmpty()) { Spacer(modifier); return }
+    var step by remember(s) { mutableStateOf(0) } // par = pregunta, impar = respuesta
+    val fact = list[step / 2 % list.size]
+    val open = step % 2 == 1
+    val shape = RoundedCornerShape(AoiRadius.lg)
+    val src = remember { MutableInteractionSource() }
+    Column(
+        modifier.height(210.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(c.aoi.copy(alpha = if (open) 0.55f else 0.28f), c.secondary.copy(alpha = if (open) 0.35f else 0.16f))))
+            .hoverable(src).stateLayer(src).clickable(interactionSource = src, indication = null) { step++ }.handCursor().padding(AoiSpace.s5),
+    ) {
+        Icon(insightIcon(fact.icon), null, tint = c.aoiInk, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.weight(1f))
+        Text(if (open) fact.title else question(fact), style = AoiText.title.copy(fontSize = 23.sp, lineHeight = 29.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (open) "Otra" else "Descúbrelo", style = AoiText.label, modifier = Modifier.weight(1f))
+            list.indices.forEach { i ->
+                Box(Modifier.padding(start = 5.dp).size(6.dp).clip(CircleShape).background(if (i == step / 2 % list.size) c.aoiInk else c.ink.copy(alpha = 0.22f)))
+            }
+        }
+    }
+}
+
+/** Todo lo demás, para quien quiera mirarlo con calma. */
+private fun LazyListScope.statsDetails(s: StatsSummary) {
+    item {
+        val facts = listOf(
+            formatCount(s.plays.toLong()) to "reproducciones",
+            formatCount(s.uniqueTracks.toLong()) to "canciones distintas",
+            formatCount(s.newTracks.toLong()) to "nuevas para ti",
+            formatCount(s.uniqueArtists.toLong()) to "artistas",
+            formatPercent(s.completionRate) to "completas",
+            formatListen(s.avgDailyMs) to "por día con música",
+            "${s.activeDays} de ${s.days}" to "días con música",
+            "${s.bestStreak} días" to "mejor racha",
+            "${s.sessions}" to "sesiones",
+            formatListen(s.avgSessionMs) to "por sesión",
+            formatListen(s.longestSessionMs) to "sesión más larga",
+            (s.bestDay?.let { (d, _) -> "${d.dayOfMonth} ${MONTHS_SHORT[d.monthNumber - 1].lowercase()}" } ?: "—") to "mejor día",
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(AoiSpace.s4)) {
+            facts.chunked(4).forEach { row -> Row { row.forEach { (v, l) -> MiniStat(v, l, Modifier.weight(1f)) } } }
+        }
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s6)) {
+            Column(Modifier.weight(1.6f)) { SectionTitle("Cuándo escuchas", "ヒートマップ"); Spacer(Modifier.height(10.dp)); Heatmap(s.heat) }
+            Column(Modifier.weight(1f)) { SectionTitle("Por día", "曜日"); Spacer(Modifier.height(14.dp)); WeekdayBars(s.byWeekday, 1f) }
+        }
+    }
+    item {
+        val ctl = LocalController.current
+        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s6)) {
+            TopList("Canciones", "トップ曲", s.topTracks, Modifier.weight(1f), showArt = true) { r ->
+                r.trackId?.let { id -> ctl.playTrack(id, s.topTracks.mapNotNull { it.trackId }) }
+            }
+            TopList("Artistas", "トップアーティスト", s.topArtists, Modifier.weight(1f)) { r -> ctl.ui.go(Screen.ArtistDetail(r.key)) }
+        }
+    }
+    item {
+        val ctl = LocalController.current
+        Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s6)) {
+            TopList("Álbumes", "トップアルバム", s.topAlbums, Modifier.weight(1f)) { r ->
+                ctl.tracks.firstOrNull { it.albumName == r.key }?.let { ctl.ui.go(Screen.AlbumDetail(it.albumKey)) }
+            }
+            TopList("Géneros", "トップジャンル", s.topGenres, Modifier.weight(1f)) { r -> ctl.ui.go(Screen.GenreDetail(r.key)) }
+        }
+    }
+    item {
+        val ctl = LocalController.current
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Text(
+                "Reiniciar estadísticas…", style = AoiText.caption,
+                modifier = Modifier.clickable { ctl.ui.dialog = com.aoimelody.core.DialogState.ResetStats }.handCursor().padding(8.dp),
+            )
         }
     }
 }
@@ -306,18 +469,18 @@ private fun RecapShortcuts() {
     if (months.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(AoiSpace.s3)) {
         val m = months.first()
-        RecapBanner("Rebobinado de ${m.label.lowercase().replaceFirstChar { it.uppercase() }}", "Tu mes en música, en diapositivas", Icons.Rounded.CalendarMonth, Modifier.weight(1f)) {
+        RecapBanner("Rebobinado de ${m.label.lowercase().replaceFirstChar { it.uppercase() }}", Icons.Rounded.CalendarMonth, Modifier.weight(1f)) {
             ctl.ui.go(Screen.Recap(m.year, m.month))
         }
         val y = years.first()
-        RecapBanner("Rebobinado ${y.year}", "Tu año: artistas, canciones y momentos", Icons.Rounded.AutoAwesome, Modifier.weight(1f)) {
+        RecapBanner("Rebobinado ${y.year}", Icons.Rounded.AutoAwesome, Modifier.weight(1f)) {
             ctl.ui.go(Screen.Recap(y.year, null))
         }
     }
 }
 
 @Composable
-private fun RecapBanner(title: String, sub: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun RecapBanner(title: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAoi.current
     val shape = RoundedCornerShape(AoiRadius.lg)
     val src = remember { MutableInteractionSource() }
@@ -333,36 +496,8 @@ private fun RecapBanner(title: String, sub: String, icon: ImageVector, modifier:
     ) {
         IconTile(icon, size = 48.dp)
         Spacer(Modifier.width(AoiSpace.s3))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = AoiText.heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, style = AoiText.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(title, style = AoiText.heading, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = c.aoiInk, modifier = Modifier.size(20.dp).graphicsLayer { translationX = 4f * lift })
-    }
-}
-
-/** KPI con explicación breve y variación frente al periodo anterior. */
-@Composable
-private fun KpiTile(icon: ImageVector, label: String, value: String, help: String, change: Float?, changeLabel: String, modifier: Modifier) {
-    val c = LocalAoi.current
-    GlassCard(modifier, corner = AoiRadius.md, padding = AoiSpace.s4) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = c.aoiInk, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = AoiText.label.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(AoiSpace.s1))
-        Text(value, style = AoiText.stat.copy(fontSize = 27.sp, lineHeight = 32.sp, fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (change != null) {
-            val up = change >= 0f
-            val pct = (kotlin.math.abs(change) * 100).toInt()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (up) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown, null, tint = if (up) c.aoiInk else c.inkMuted, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${if (up) "+" else "−"}$pct% $changeLabel", style = AoiText.caption.copy(color = if (up) c.aoiInk else c.inkMuted, fontWeight = FontWeight.SemiBold), maxLines = 1)
-            }
-        }
-        Text(help, style = AoiText.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -426,22 +561,6 @@ internal fun DaypartBar(parts: LongArray, grow: Float) {
                 Text("${DAYPARTS[i]} ${(v * 100 / total)}%", style = AoiText.caption)
             }
         }
-    }
-}
-
-/** Barra de dos partes (p. ej. nuevas frente a conocidas). */
-@Composable
-private fun BalanceBar(fraction: Float, left: String, right: String) {
-    val c = LocalAoi.current
-    val f = fraction.coerceIn(0f, 1f)
-    Row(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(c.aoi.copy(alpha = 0.25f))) {
-        if (f > 0f) Box(Modifier.weight(f).fillMaxHeight().background(Brush.horizontalGradient(listOf(c.aoiInk, c.secondary))))
-        if (f < 1f) Spacer(Modifier.weight(1f - f))
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth()) {
-        Text(left, style = AoiText.caption.copy(color = c.aoiInk, fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
-        Text(right, style = AoiText.caption)
     }
 }
 
@@ -551,7 +670,7 @@ private fun Heatmap(heat: Array<LongArray>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             hover?.let { (d, h) -> "${WEEKDAYS_LONG[d].replaceFirstChar { it.uppercase() }} de $h:00 a ${h + 1}:00 · ${formatListen(heat[d][h])}" }
-                ?: "Pasa el ratón por una casilla",
+                ?: "",
             style = if (hover != null) AoiText.label.copy(color = c.aoiInk) else AoiText.caption,
             modifier = Modifier.padding(bottom = 4.dp),
         )
@@ -594,36 +713,11 @@ private fun lerpC(a: Color, b: Color, t: Float): Color {
     return Color(a.red + (b.red - a.red) * f, a.green + (b.green - a.green) * f, a.blue + (b.blue - a.blue) * f, a.alpha + (b.alpha - a.alpha) * f)
 }
 
-@Suppress("unused")
 @Composable
-private fun HourChart(byHour: LongArray) {
-    val c = LocalAoi.current
-    val max = (byHour.maxOrNull() ?: 0L).coerceAtLeast(1L)
-    Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-        val cx = size.width / 2
-        val cy = size.height / 2
-        val r0 = size.minDimension * 0.18f
-        val r1 = size.minDimension * 0.48f
-        drawCircle(c.text.copy(alpha = 0.06f), r0, Offset(cx, cy))
-        for (h in 0 until 24) {
-            val ang = (h / 24f) * 2 * kotlin.math.PI - kotlin.math.PI / 2
-            val len = r0 + (r1 - r0) * (byHour[h].toFloat() / max).coerceAtLeast(0.03f)
-            val cos = kotlin.math.cos(ang).toFloat()
-            val sin = kotlin.math.sin(ang).toFloat()
-            drawLine(
-                Brush.linearGradient(listOf(c.primary, c.secondary), Offset(cx + cos * r0, cy + sin * r0), Offset(cx + cos * len, cy + sin * len)),
-                Offset(cx + cos * r0, cy + sin * r0), Offset(cx + cos * len, cy + sin * len),
-                strokeWidth = 7f, cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            )
-        }
-    }
-}
-
-@Composable
-private fun TopList(title: String, jp: String, items: List<Ranked>, totalMs: Long, modifier: Modifier, showArt: Boolean = false, onClick: (Ranked) -> Unit) {
+private fun TopList(title: String, jp: String, items: List<Ranked>, modifier: Modifier, showArt: Boolean = false, onClick: (Ranked) -> Unit) {
     val ctl = LocalController.current
     val c = LocalAoi.current
-    GlassCard(modifier) {
+    Column(modifier) {
         SectionTitle(title, jp)
         Spacer(Modifier.height(10.dp))
         if (items.isEmpty()) Text("Sin datos todavía", fontSize = 13.sp, color = c.text3)
@@ -648,10 +742,7 @@ private fun TopList(title: String, jp: String, items: List<Ranked>, totalMs: Lon
                     ProgressLine(r.ms.toFloat() / maxMs, Modifier.fillMaxWidth().padding(top = 4.dp), height = 4.dp)
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("${r.plays}×", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.text)
-                    Text("${formatListen(r.ms)} · ${(r.ms * 100 / totalMs.coerceAtLeast(1))}%", fontSize = 10.sp, color = c.text3)
-                }
+                Text(formatListen(r.ms), style = AoiText.caption)
             }
         }
     }

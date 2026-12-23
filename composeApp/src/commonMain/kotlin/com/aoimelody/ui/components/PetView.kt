@@ -1,5 +1,7 @@
 package com.aoimelody.ui.components
 
+import androidx.compose.runtime.State
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.LayoutDirection
@@ -8,12 +10,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.derivedStateOf
 import com.aoimelody.core.stageFor
 import com.aoimelody.core.PlacedAccessory
 import com.aoimelody.core.AccessoryDef
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Image
@@ -132,17 +132,19 @@ fun PetFrame(sheet: ImageBitmap?, frame: Int, size: Dp, modifier: Modifier = Mod
     }
 }
 
-/**
- * La mascota activa, animada por el reloj global de 8 fps y reactiva a la actividad real.
- * Tocarla la despierta o la hace celebrar (sin XP). Con «reducir movimiento» se ve solo el
- * primer frame de «reposo».
- */
+/** El dibujo que toca ahora y cuánto se ha movido con él cada parte de la mascota. */
+class PetPose internal constructor(internal val sheet: ImageBitmap?, internal val frame: State<Int>, private val track: PetTrack?) {
+    internal fun shift(p: PlacedAccessory, d: AccessoryDef): IntOffset =
+        if (track == null || p.isPinned(d)) IntOffset.Zero else track.shift(frame.value, p.y)
+}
+
+/** Pose de la mascota activa. Se comparte entre ella y sus accesorios para que cambien a la vez. */
 @Composable
-fun PetSprite(size: Dp, modifier: Modifier = Modifier, interactive: Boolean = true, showAccessories: Boolean = true) {
+fun rememberPetPose(): PetPose? {
     val ctl = LocalController.current
-    val pet = ctl.activePet ?: return
+    val pet = ctl.activePet ?: return null
     val stageIndex = ctl.petStageIndex
-    val stage = pet.pack.stages.getOrNull(stageIndex) ?: return
+    val stage = pet.pack.stages.getOrNull(stageIndex) ?: return null
     val sheet = remember(pet.dir, stage.sheet) { ctl.platform.petSheet(pet.sheetPath(stageIndex)) }
     val brain = ctl.pet
     val still = petStill()
@@ -150,35 +152,56 @@ fun PetSprite(size: Dp, modifier: Modifier = Modifier, interactive: Boolean = tr
     // Recompone solo cuando cambia el dibujo, no en cada tick del reloj
     val first = stage.resolve(PetAnims.IDLE).frames.firstOrNull() ?: 0
     var last = remember(stage) { first }
-    val frame by rememberQuiet(stage, still, brain, active) {
+    val frame = rememberQuiet(stage, still, brain, active) {
         if (!still && active()) last = animFrame(stage.resolve(brain.anim), brain.tick - brain.animStart)
         last
     }
+    return remember(sheet, frame, first) { PetPose(sheet, frame, sheet?.let { PetTrack.of(it, first) }) }
+}
+
+/** Mueve el accesorio [p] con la parte de la mascota que lo lleva. Solo recoloca: no vuelve a componer. */
+internal fun Modifier.followPet(p: PlacedAccessory, d: AccessoryDef, pose: PetPose?, side: Dp): Modifier =
+    if (pose == null) this else offset {
+        val unit = side.toPx() / PET_FRAME
+        val m = pose.shift(p, d)
+        IntOffset((m.x * unit).roundToInt(), (m.y * unit).roundToInt())
+    }
+
+/**
+ * La mascota activa, animada por el reloj global de 8 fps y reactiva a la actividad real.
+ * Tocarla la despierta o la hace celebrar (sin XP). Con «reducir movimiento» se ve solo el
+ * primer frame de «reposo».
+ */
+@Composable
+fun PetSprite(size: Dp, modifier: Modifier = Modifier, interactive: Boolean = true, showAccessories: Boolean = true, pose: PetPose? = null, onTouch: (() -> Unit)? = null) {
+    val ctl = LocalController.current
+    val now = pose ?: rememberPetPose() ?: return
+    val frame by now.frame
     val label = ctl.petAccessibleName
     var m = modifier.semantics { contentDescription = label }
     if (interactive) {
-        m = m.clickable(remember { MutableInteractionSource() }, indication = null) { ctl.touchPet() }.handCursor()
+        m = m.clickable(remember { MutableInteractionSource() }, indication = null) { if (onTouch != null) onTouch() else ctl.touchPet() }.handCursor()
     }
     val outfit = if (showAccessories) ctl.outfit else emptyList()
-    if (outfit.isEmpty()) { PetFrame(sheet, frame, size, m); return }
+    if (outfit.isEmpty()) { PetFrame(now.sheet, frame, size, m); return }
     val side = integerSide(size)
     Box(m.size(side)) {
-        OutfitLayer(outfit, side, behind = true)
-        PetFrame(sheet, frame, size)
-        OutfitLayer(outfit, side, behind = false)
+        OutfitLayer(outfit, side, behind = true, now)
+        PetFrame(now.sheet, frame, size)
+        OutfitLayer(outfit, side, behind = false, now)
     }
 }
 
 /** Accesorios de una capa (detrás o delante de la mascota) dentro de un cuadro de lado [side]. */
 @Composable
-fun OutfitLayer(outfit: List<PlacedAccessory>, side: Dp, behind: Boolean) {
+fun OutfitLayer(outfit: List<PlacedAccessory>, side: Dp, behind: Boolean, pose: PetPose?) {
     val ctl = LocalController.current
     outfit.filter { it.behind == behind }.forEach { p ->
         val d = ctl.accessoryDef(p.id) ?: return@forEach
         val s = side * ACCESSORY_BASE * p.scale
         AccessoryGlyph(
             d, s,
-            Modifier.offset(side * p.x - s / 2, side * p.y - s / 2)
+            Modifier.offset(side * p.x - s / 2, side * p.y - s / 2).followPet(p, d, pose, side)
                 .graphicsLayer { rotationZ = p.rotation; scaleX = if (p.flip) -1f else 1f },
         )
     }
